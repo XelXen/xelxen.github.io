@@ -1,0 +1,2 @@
+# these files go onto the disk of BlackBoldOS, which only knows this kind of line ends
+run/disk/** text eol=lf

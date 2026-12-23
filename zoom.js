@@ -5,7 +5,7 @@
 // that shape until it covers the screen, and by then it *is* the next level.
 // Graphics are redrawn on one canvas at every zoom, so they never blur.
 
-import { levels } from "./levels.js";
+import { levels } from "./levels.js?v=2";
 
 const $ = (s) => document.querySelector(s);
 const canvas = $("#field"), ctx = canvas.getContext("2d");
@@ -225,11 +225,8 @@ addEventListener("resize", () => { if (innerWidth !== lastW || Math.abs(innerHei
 calm.addEventListener("change", () => { env.calm = calm.matches; env.redraw(); });
 history.scrollRestoration = "manual";
 
-document.fonts.ready.then(() => {
-  lastW = innerWidth;
-  measure();
-  const i = L.findIndex((l) => "#" + l.id === location.hash);
-  if (i > 0) go(i, true);
-});
+const asked = () => { const i = L.findIndex((l) => "#" + l.id === location.hash); if (i > 0) go(i, true); };
+addEventListener("hashchange", asked);
+document.fonts.ready.then(() => { lastW = innerWidth; measure(); asked(); });
 measure();
 export { L, go, locate };

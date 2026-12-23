@@ -9,7 +9,7 @@ import (
 	"syscall/js"
 )
 
-const version = "0.1.0"
+const version = "0.2.0"
 
 type m = map[string]any
 
@@ -80,6 +80,16 @@ func tree(n any) m {
 			c = append(c, a)
 		}
 		return m{"k": "call", "t": "call", "c": kids(c...)}
+	case *ArrayLit:
+		c := []m{}
+		for _, item := range v.Items {
+			c = append(c, tree(item))
+		}
+		return m{"k": "array", "t": "[ ]", "c": c}
+	case *IndexExpr:
+		return m{"k": "index", "t": "index", "c": kids(v.Left, v.Index)}
+	case *IndexAssign:
+		return m{"k": "assign", "t": "=", "c": kids(v.Target, v.Value)}
 	case *PrefixExpr:
 		return m{"k": "op", "t": v.Op, "c": kids(v.Right)}
 	case *InfixExpr:
@@ -117,23 +127,61 @@ func parse(_ js.Value, a []js.Value) any {
 	return string(b)
 }
 
+// run starts a program. What it prints goes to crispPrint, done gets its last
+// value or error. It has a goroutine of its own, so that sleep() can wait
+// without holding up the event loop that would wake it.
 func run(_ js.Value, a []js.Value) any {
-	p := NewParser(NewLexer(a[0].String()))
-	prog := p.ParseProgram()
-	if len(p.Errors()) > 0 {
-		return "parse error"
+	prog := NewParser(NewLexer(a[0].String())).ParseProgram()
+	done := a[1]
+	go func() {
+		switch v := Eval(prog, defaultEnv()).(type) {
+		case nil, *Nil:
+			done.Invoke("")
+		case *Error:
+			done.Invoke(v.Inspect())
+		default:
+			done.Invoke("= " + v.Inspect())
+		}
+	}()
+	return nil
+}
+
+type page struct{ print js.Value }
+
+func (p page) Write(b []byte) (int, error) {
+	p.print.Invoke(string(b))
+	return len(b), nil
+}
+
+// There is no disk here, so files stay in memory. Wrong arguments still get
+// the interpreter's own answers.
+func keepFiles() {
+	files := map[string]string{}
+	read, write := builtins["read"], builtins["write"]
+	builtins["read"] = func(args ...Object) Object {
+		if len(args) == 1 {
+			if path, ok := args[0].(*Str); ok {
+				if text, ok := files[path.Value]; ok {
+					return &Str{Value: text}
+				}
+			}
+		}
+		return read(args...)
 	}
-	out := Eval(prog, defaultEnv())
-	if e, ok := out.(*Error); ok {
-		return e.Inspect()
+	builtins["write"] = func(args ...Object) Object {
+		if len(args) == 2 {
+			if path, ok := args[0].(*Str); ok {
+				files[path.Value] = args[1].Inspect()
+				return boolObj(true)
+			}
+		}
+		return write(args...)
 	}
-	if _, ok := out.(*Nil); ok || out == nil {
-		return ""
-	}
-	return "= " + out.Inspect()
 }
 
 func main() {
+	keepFiles()
+	stdout = page{js.Global().Get("crispPrint")}
 	js.Global().Set("crispParse", js.FuncOf(parse))
 	js.Global().Set("crispRun", js.FuncOf(run))
 	select {}

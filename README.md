@@ -13,6 +13,12 @@ To run it locally, serve the folder over HTTP. ES modules and WebAssembly don't 
 npx serve .
 ```
 
+Browsers can keep an old copy of a file for ten minutes after an update, and the new page with old styles looks broken. So the main site loads all of its files with a number, like `style.css?v=2`. When you change one of them, raise the number everywhere:
+
+```sh
+sed -i 's/?v=2/?v=3/g' index.html zoom.js levels.js run/*.js
+```
+
 ## Main site
 
 | File | Role |
@@ -21,22 +27,44 @@ npx serve .
 | `style.css` | Layout, black and white |
 | `zoom.js` | Turns scroll position into zoom, and loops the bottom back to the top |
 | `levels.js` | What each level does |
-| `run/x86.js` | An x86-64 interpreter, just big enough to boot BlackBoldOS |
-| `run/blackboldos.elf` | The kernel itself |
-| `run/memmap.js` | The memory map the bootloader reported under QEMU |
-| `run/crisp.wasm.gz` | The Crisp interpreter, compiled from Go |
+| `run/x64.js` | An x86-64 processor. It translates machine code into WebAssembly while it runs |
+| `run/pc.js` | The computer around it: memory, screen, keyboard, serial port, clock and disk. Also does what Limine does before a kernel starts |
+| `run/pc-worker.js` | Runs that computer off the main thread |
+| `run/console.js` | The page's end of it: puts the screen on a canvas, sends the keys |
+| `run/blackboldos.elf.gz` | The kernel of BlackBoldOS 0.2 |
+| `run/disk.img.gz` | Its disk with all programs, 16 MB before packing |
+| `run/disk/` | The files that are only on this disk |
+| `run/crisp.wasm.gz` | The interpreter of Crisp 0.2, compiled from Go |
 | `run/crisp-worker.js` | Runs Crisp off the main thread |
 | `run/wasm_exec.js` | Go's own WebAssembly loader |
 | `run/crisp_wasm.go.txt` | The browser entry point for Crisp |
 
-To update Crisp, take a copy of the [Crisp source](https://github.com/XelXen/crisp), replace its `main.go` with `run/crisp_wasm.go.txt`, then:
+### Update Crisp
+
+Take a copy of the [Crisp source](https://github.com/XelXen/crisp) and replace its `main.go` with `run/crisp_wasm.go.txt`. `SITE` is the path to this folder:
 
 ```sh
 GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o crisp.wasm .
-gzip -9 crisp.wasm
+gzip -9nc crisp.wasm > $SITE/run/crisp.wasm.gz
 ```
 
 `wasm_exec.js` has to come from the same Go version.
+
+### Update BlackBoldOS
+
+In a copy of the [BlackBoldOS source](https://github.com/XelXen/BlackBoldOS). `DISK` is the path to its disk tool, `target/<your rust host>/release/disk`:
+
+```sh
+python scripts/build.py
+gzip -9nc esp/boot/blackboldos.elf > $SITE/run/blackboldos.elf.gz
+$DISK create site.img 16
+$DISK sync site.img target/disk
+$DISK add site.img rootfs
+$DISK add site.img $SITE/run/disk
+gzip -9nc site.img > $SITE/run/disk.img.gz
+```
+
+The version in the text about the kernel in `index.html` has to be changed by hand.
 
 ## Portfolio
 

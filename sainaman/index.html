@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sainaman Vig</title>
-<meta name="description" content="Sainaman Vig studies computer science at Penn State and builds kernels, programming languages, and apps. Everything here comes apart: the name, the story, and all 29 pieces of work.">
+<meta name="description" content="Sainaman Vig studies computer science at Penn State and builds operating systems, programming languages, and apps. Everything here comes apart: the name, the story, and all 29 pieces of work.">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#ffb81c">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffb81c'/%3E%3Cpath d='M14 40 50 40 50 50 14 50Z' fill='%23a8740a'/%3E%3Cpath d='M14 32 50 32 50 42 14 42Z' fill='%232445c8'/%3E%3Ccircle cx='24' cy='32' r='5' fill='%23e5322d'/%3E%3Ccircle cx='38' cy='31' r='6' fill='%2300858f'/%3E%3Crect x='12' y='11' width='40' height='9' rx='3' fill='%2317120c' transform='rotate(-14 32 15)'/%3E%3C/svg%3E">
@@ -43,7 +43,7 @@
       <div class="slot slot--name" data-name="top"></div>
       <div class="hero__words">
         <img src="me.jpg" width="840" height="1120" alt="Sainaman at a Penn State football game, in a Schreyer Honors College sweatshirt">
-        <p>I study computer science at Penn State and build software from the bottom up: a kernel, a programming language, an app that teaches, and tools for the people around me.</p>
+        <p>I study computer science at Penn State and build software from the bottom up: an operating system, a programming language, an app that teaches, and tools for the people around me.</p>
         <p class="hint">Every letter opens.</p>
       </div>
     </div>
@@ -226,7 +226,7 @@
             <h4><button type="button">Crisp</button></h4>
             <p class="thing__kind">A programming language</p>
             <div class="thing__more">
-              <p>A small programming language with curly braces, first-class functions, and closures. I wrote the lexer, parser, and evaluator from scratch, using only the standard library. You can run it on the other site.</p>
+              <p>A small programming language with curly braces, arrays, first-class functions, and closures. I wrote the lexer, parser, and evaluator from scratch in Go, using only the standard library, and then all of it again in Rust for my own operating system. You can run it on the other site.</p>
               <p class="thing__meta">Go.</p>
               <ul class="thing__links">
                 <li><a href="/#language">Run Crisp in your browser</a></li>
@@ -237,9 +237,9 @@
           <li class="thing" id="bbos" data-tags="Rust">
             <div class="slot" data-thing="bbos"></div>
             <h4><button type="button">BlackBoldOS</button></h4>
-            <p class="thing__kind">A kernel</p>
+            <p class="thing__kind">An operating system</p>
             <div class="thing__more">
-              <p>A minimal x86-64 kernel. It boots through UEFI, sets up its own descriptor and interrupt tables, talks over a serial port, reads the memory map, and gives you a small shell to type into. The other site boots it in the page.</p>
+              <p>A small operating system for x86-64, written from scratch. Every program runs in its own memory, files live in a filesystem that survives a pulled plug, and it comes with a shell, a text editor, and Crisp, so you can write a program on it and run it right there. The other site boots it in the page.</p>
               <p class="thing__meta">Rust.</p>
               <ul class="thing__links">
                 <li><a href="/#kernel">Boot it in your browser</a></li>

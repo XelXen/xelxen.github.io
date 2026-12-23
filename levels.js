@@ -1,6 +1,5 @@
 // The nine levels. Each one says what it draws and which solid shape you fall into.
-import { Machine, REG } from "./run/x86.js";
-import { MEMMAP } from "./run/memmap.js";
+import { Console } from "./run/console.js?v=2";
 
 const TAU = Math.PI * 2;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -148,6 +147,7 @@ const people = {
       const row = sp * 0.866;
       for (let y = row / 2, j = 0; y < Hh; y += row, j++) for (let x = j & 1 ? sp / 2 : 0; x < W; x += sp) if (free(x, y)) pts.push(x, y);
       const n = pts.length / 2;
+      if (!n) { holes.length = 0; continue; } // the text takes up everything, so they stand behind it
       if (n >= COUNT && n < COUNT * 1.004) break;
       sp *= Math.sqrt(n / (COUNT * 1.002));
     }
@@ -385,6 +385,7 @@ const PROGRAMS = {
   fib: "fn fib(n) {\n  if (n < 2) { return n; }\n  return fib(n - 1) + fib(n - 2);\n}\nprint(fib(20));",
   closure: "fn adder(x) {\n  return fn(y) { return x + y; };\n}\nlet ten = adder(10);\nprint(ten(5), ten(32));",
   primes: "let i = 2;\nwhile (i < 40) {\n  let d = 2;\n  while (d * d <= i && i % d != 0) { d = d + 1; }\n  if (d * d > i) { print(i); }\n  i = i + 1;\n}",
+  sort: "let a = [5, 3, 9, 1, 7];\nlet i = 1;\nwhile (i < len(a)) {\n  let x = a[i]; let y = a[i - 1];\n  if (x < y) { a[i - 1] = x; a[i] = y; i = 0; }\n  i = i + 1;\n}\nprint(a);",
   precedence: "print(2 + 3 * 4 - 1 == 13);",
 };
 const KW = /^(FN|LET|IF|ELSE|WHILE|RETURN|BREAK|CONTINUE|TRUE|FALSE|NIL)$/;
@@ -394,32 +395,35 @@ const language = {
     const q = (s) => el.querySelector(s), code = q("#code"), out = q("#crisp-out"), toks = q("#tokens"), fig = q("#tree");
     st.tree = []; st.k = 1;
     code.value = PROGRAMS.fib;
-    let id = 0, timer, ready = false, debounce;
-    const spawn = () => {
-      st.w = new Worker("run/crisp-worker.js");
-      st.w.onerror = () => { out.textContent = "The interpreter didn’t load."; };
+    let module, id = 0, timer, debounce, ready = false, busy = false, sofar = "", stopped = null;
+    const say = (text) => { out.textContent = text; env.measure(); };
+    const short = (text) => { const lines = text.trimEnd().split("\n"); return lines.join(lines.length > 4 ? "  " : "\n"); };
+    const start = () => {
+      st.w?.terminate(); clearTimeout(timer);
+      ready = busy = false;
+      st.w = new Worker("run/crisp-worker.js?v=2");
+      st.w.onerror = () => say("The interpreter didn’t load.");
       st.w.onmessage = ({ data }) => {
-        if (data.fail) { out.textContent = "The interpreter didn’t load. " + data.fail; return; }
-        if (data.ready) { ready = true; run(); return; }
+        if (data.fail) { say("The interpreter didn’t load. " + data.fail); return; }
+        if (data.ready) { module = data.module; ready = true; if (code.value !== stopped) run(); return; }
         if (data.id !== id) return;
-        if (data.parsed) show(data.parsed);
-        if (data.done) {
-          clearTimeout(timer);
-          const e = data.parsed.errors;
-          const text = e?.length ? "parse error: " + e[0] : [data.out.trimEnd(), data.out && !data.result.startsWith("ERROR") ? "" : data.result].filter(Boolean).join("\n");
-          const lines = text.split("\n");
-          out.textContent = (lines.length > 4 ? lines.join("  ") : text) + (e?.length ? "" : `\n${data.ms < 1 ? "under 1" : Math.round(data.ms)} ms`);
-          env.measure();
-        }
+        if (!data.done) { if (data.parsed) show(data.parsed); else say(short(sofar = data.out)); return; }
+        clearTimeout(timer); busy = false;
+        const wrong = data.parsed.errors?.[0];
+        if (wrong) { say("parse error: " + wrong); return; }
+        // the value of the program, like a repl. but not if it printed something itself
+        const last = data.out && !/^(ERROR|exit)/.test(data.result) ? "" : data.result;
+        say([short([data.out.trimEnd(), last].filter(Boolean).join("\n")), `${data.ms < 1 ? "under 1" : Math.round(data.ms)} ms`].filter(Boolean).join("\n"));
       };
+      st.w.postMessage({ module }); // the second time there's nothing to load
     };
     const run = () => {
+      if (busy) { start(); return; } // the last program is still running. this one gets a new interpreter
       if (!ready) return;
+      busy = true; sofar = ""; stopped = null;
       st.w.postMessage({ id: ++id, src: code.value });
-      clearTimeout(timer);
-      timer = setTimeout(() => { st.w.terminate(); ready = false; out.textContent = "Stopped after two seconds. That program may never finish."; spawnQuiet(); }, 2000);
+      timer = setTimeout(() => { stopped = code.value; say(["Stopped after two seconds. That program may never finish.", short(sofar)].join("\n").trimEnd()); start(); }, 2000);
     };
-    const spawnQuiet = () => { spawn(); const h = st.w.onmessage; st.w.onmessage = (m) => { if (m.data.ready) { ready = true; st.w.onmessage = h; } }; };
     const show = (p) => {
       toks.replaceChildren(...p.tokens.slice(0, 90).map((t) => {
         const b = document.createElement("b");
@@ -432,7 +436,7 @@ const language = {
       env.measure(); env.redraw();
     };
     st.fig = fig;
-    st.load = () => { if (!st.w) { out.textContent = "Loading the interpreter."; spawn(); } };
+    st.load = () => { if (!st.w) { out.textContent = "Loading the interpreter."; start(); } };
     code.addEventListener("input", () => { clearTimeout(debounce); debounce = setTimeout(run, 260); });
     code.addEventListener("keydown", (e) => { if (e.key === "Escape") code.blur(); });
     el.querySelectorAll("[data-ex]").forEach((b) => b.addEventListener("click", () => {
@@ -503,83 +507,72 @@ const language = {
 
 // ---------- 5: kernel ----------
 
-const hex = (v, n = 16) => v.toString(16).padStart(n, "0");
+const PAGES = 2048; // of memory, 4 KB each. that's 8 MB of its 128, it never needed more
 const kernel = {
   id: "kernel", ground: "#000",
   setup(el, st, env) {
-    const q = (s) => el.querySelector(s), pre = q("#serial"), tty = q("#tty"), regs = q("#regs");
-    let text = "", esc = "", fresh = false;
-    st.flush = () => { if (!fresh) return; fresh = false; pre.textContent = text; pre.scrollTop = pre.scrollHeight; };
-    const serial = (b) => {
-      fresh = true;
-      const ch = String.fromCharCode(b);
-      if (esc) { esc += ch; if (/[A-Za-z]$/.test(esc)) { if (esc.endsWith("J")) text = ""; esc = ""; } return; }
-      if (b === 27) { esc = ch; return; }
-      if (b === 8) text = text.slice(0, -1); else if (b !== 13) text += ch;
-      if (text.length > 9000) text = text.slice(-7000);
-    };
-    const names = ["rip", "rsp", "rax", "rcx", "rdx", "rbx", "rsi", "rdi", "instructions", "interrupts", "last vector", "state"];
-    st.cells = {};
-    regs.append(...names.map((n) => { const d = document.createElement("div"), t = document.createElement("dt"), v = document.createElement("dd"); t.textContent = n; d.append(t, v); st.cells[n] = v; v.textContent = "–"; return d; }));
-    const VEC = { 0: "#DE", 3: "#BP", 13: "#GP", 14: "#PF" };
-    st.regs = () => {
-      const m = st.m, c = st.cells;
-      c.rip.textContent = hex(m.rip);
-      for (const r of names.slice(1, 8)) c[r].textContent = hex(m.r[REG.indexOf(r)]);
-      c.instructions.textContent = fmt(m.count); c.interrupts.textContent = m.interrupts;
-      c["last vector"].textContent = m.lastVector === undefined ? "–" : `${m.lastVector} ${VEC[m.lastVector] ?? ""}`;
-      c.state.textContent = m.halted ? "halted" : m.idle ? "polling COM1" : "running";
-    };
-    st.boot = async () => {
-      if (st.m || st.loading) return;
-      st.loading = true;
-      try {
-        const res = await fetch("run/blackboldos.elf");
-        if (!res.ok) throw new Error(res.status);
-        st.m = new Machine(await res.arrayBuffer(), MEMMAP, serial);
-        env.redraw();
-      } catch (e) { pre.textContent = "The kernel image didn’t load. " + e.message; st.loading = false; }
-    };
-    const type = (s) => { if (!st.m) return; if (st.m.halted) { q("[data-reset]").focus(); return; } st.m.type(s); env.redraw(); };
-    tty.addEventListener("input", () => { type(tty.value.replace(/[^\x20-\x7e]/g, "")); tty.value = ""; });
-    tty.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); type("\n"); }
-      else if (e.key === "Backspace") { e.preventDefault(); type("\b"); }
-      else if (e.key === "Escape") tty.blur();
-    });
-    q("#term").addEventListener("click", () => { if (!String(getSelection())) tty.focus({ preventScroll: true }); });
-    el.querySelectorAll("[data-type]").forEach((b) => b.addEventListener("click", () => type(b.dataset.type + "\n")));
-    el.querySelectorAll("[data-fault]").forEach((b) => b.addEventListener("click", () => {
-      if (!st.m || st.m.halted) return;
-      serial(10); st.m.interrupt(+b.dataset.fault, b.dataset.fault === "14" ? 0n : undefined); env.redraw();
+    const q = (s) => el.querySelector(s), note = q("#term-note"), plug = q("[data-reset]"), touch = matchMedia("(pointer: coarse)"), values = {};
+    q("#regs").append(...["rip", "cr3", "rsp", "ring", "rax", "interrupts", "instructions", "per second", "translated", "state"].map((n) => {
+      const d = document.createElement("div"), t = document.createElement("dt"), v = values[n] = document.createElement("dd");
+      t.textContent = n; v.textContent = "–"; d.append(t, v); return d;
     }));
-    q("[data-reset]").addEventListener("click", () => { if (!st.m) return; text = ""; fresh = true; st.m.lastVector = undefined; st.m.reset(); env.redraw(); });
+    st.used = new Uint8Array(PAGES); st.heat = new Float32Array(PAGES);
+    st.pc = new Console({
+      box: q("#term"), canvas: q("#screen"), input: q("#tty"), log: q("#serial"),
+      inside(s) {
+        const say = (e, text) => { if (e.textContent !== text) e.textContent = text; };
+        for (const n of ["rip", "rsp", "rax", "cr3", "state"]) say(values[n], s[n]);
+        say(values.ring, String(s.ring)); say(values.interrupts, fmt(s.interrupts)); say(values.instructions, fmt(s.instructions)); say(values.translated, `${fmt(s.pieces)} pieces`);
+        say(values["per second"], s.state === "running" ? `${fmt(Math.round(s.speed / 1e6))} million` : "–");
+        if (s.fresh) { st.used.fill(0); st.heat.fill(0); }
+        for (let i = 0; i < PAGES; i++) if (s.written[i >> 3] & (1 << (i & 7))) { st.used[i] = 1; st.heat[i] = env.calm ? 0 : 1; }
+        const off = s.state === "off";
+        say(note, off ? "It’s switched off." : ""); el.classList.toggle("is-off", off);
+        say(plug, off || s.state === "stopped" ? "Start it again" : "Pull the plug");
+        env.redraw();
+      },
+      failed(why) { el.classList.add("is-off"); note.textContent = `It doesn’t run in this browser. ${why}`; },
+    });
+    st.first = () => { note.textContent = "Loading the system and its disk."; st.pc.start("zoom.crisp"); };
+    let deeper = 0;
+    const click = (s, f) => el.querySelectorAll(s).forEach((b) => b.addEventListener("click", (e) => {
+      if (!st.pc.worker) return;
+      f(b); if (e.detail && !touch.matches) st.pc.focus(); // with a mouse one wants to type next
+    }));
+    click("[data-run]", (b) => st.pc.run(b.dataset.run.replace("#", () => (deeper = (deeper % 20) + 1))));
+    click("[data-crash]", () => st.pc.send({ crash: true }));
+    click("[data-reset]", () => { deeper = 0; st.pc.start(); });
+    click("[data-key]", (b) => st.pc.press(b.dataset.key));
+    // the keyboard of a phone should stay open while one uses these
+    for (const ev of ["pointerdown", "mousedown"]) q(".cpu__keys--touch").addEventListener(ev, (e) => e.preventDefault());
+    st.look = () => { if (st.pc.worker) st.pc.send({ live: st.here && !document.hidden }); };
+    document.addEventListener("visibilitychange", st.look);
   },
-  enter(l) { l.state.boot(); },
+  enter(l) { const st = l.state; st.here = true; if (st.pc.worker) st.look(); else st.first(); },
+  leave(l) { const st = l.state; if (st.here) { st.here = false; st.look(); } },
   layout(l) {
-    const st = l.state, f = l.rect("#mem"), MB = 1048576, total = 512 * MB;
-    const cols = f.w < 420 ? 48 : 64, n = 1024, rows = Math.ceil(n / cols), g = 1.5, cw = f.w / cols, ch = f.h / rows;
-    st.map = [];
-    for (let i = 0; i < n; i++) {
-      const at = (i + 0.5) * (total / n), e = MEMMAP.find(([b, len]) => at >= b && at < b + len);
-      st.map.push({ x: f.x + (i % cols) * cw, y: f.y + Math.floor(i / cols) * ch, w: cw - g, h: ch - g, k: e ? e[2] : 1, exec: e?.[2] === 6 });
-    }
-    st.into = st.map[cols * Math.floor(rows * 0.45) + Math.floor(cols * 0.55)];
+    const st = l.state, f = l.rect("#mem"), cols = f.w > 1500 ? 256 : f.w > 620 ? 128 : 64, size = f.w / cols;
+    st.door = { 64: 547, 128: 579, 256: 640 }[cols]; // all of them belong to the kernel, and are always in use
+    const rows = clamp(Math.floor(f.h / size), Math.ceil((st.door + 1) / cols), PAGES / cols);
+    st.cells = Array.from({ length: cols * rows }, (_, i) => ({ x: f.x + ((i % cols) + 0.5) * size, y: f.y + (Math.floor(i / cols) + 0.5) * size }));
+    st.size = size - 1.5;
+    st.pc.place(l.rect("#term"));
   },
-  aperture(l) { return l.state.into; },
-  tick(l) {
-    const st = l.state, m = st.m;
-    if (!m || m.idle || m.halted) { if (m && !st.settled) { st.settled = true; st.flush(); st.regs(); return true; } return false; }
-    st.settled = false; m.run(1400); st.flush(); st.regs();
-    return true;
+  aperture(l) { const { cells, door, size } = l.state, c = cells[door]; return { x: c.x - size / 2, y: c.y - size / 2, w: size, h: size }; },
+  tick(l, dt) {
+    const { heat } = l.state;
+    let busy = false;
+    for (let i = 0; i < PAGES; i++) if (heat[i] > 0) { heat[i] = Math.max(0, heat[i] - dt * 1.2); busy = true; }
+    return busy;
   },
-  draw(c, l, v) {
-    for (const m of l.state.map) {
-      if (m.x > v.x1 || m.x + m.w < v.x0 || m.y > v.y1 || m.y + m.h < v.y0) continue;
-      if (m.k === 0) { c.fillStyle = "#fff"; c.fillRect(m.x, m.y, m.w, m.h); }
-      else if (m.k === 5 || m.k === 6) { c.strokeStyle = "#fff"; c.lineWidth = 1; c.strokeRect(m.x + 0.5, m.y + 0.5, m.w - 1, m.h - 1); }
-      else { c.fillStyle = "#555"; c.fillRect(m.x, m.y, m.w, m.h); }
-    }
+  draw(c, l, v, env) {
+    const { cells, used, heat, size, door } = l.state;
+    cells.forEach(({ x, y }, i) => {
+      if (x + size < v.x0 || x - size > v.x1 || y + size < v.y0 || y - size > v.y1) return;
+      const s = i === door || (used[i] && env.calm) ? size : used[i] ? size * (0.45 + 0.55 * heat[i]) : 1;
+      c.fillStyle = used[i] || i === door ? "#fff" : "#666";
+      c.fillRect(x - s / 2, y - s / 2, s, s);
+    });
   },
 };
 

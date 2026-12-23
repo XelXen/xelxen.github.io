@@ -13,9 +13,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hubot+Sans:wdth,wght@75..125,300..900&family=Martian+Mono:wdth,wght@75..112.5,300..800&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 <script>document.documentElement.classList.add("js")</script>
-<script type="module" src="zoom.js"></script>
+<script type="module" src="zoom.js?v=2"></script>
 </head>
 <body>
 
@@ -107,12 +107,13 @@
         <button type="button" data-ex="fib" aria-pressed="true">fib</button>
         <button type="button" data-ex="closure" aria-pressed="false">closure</button>
         <button type="button" data-ex="primes" aria-pressed="false">primes</button>
+        <button type="button" data-ex="sort" aria-pressed="false">sort</button>
         <button type="button" data-ex="precedence" aria-pressed="false">precedence</button>
       </div>
       <label class="sr" for="code">Crisp program</label>
-      <textarea id="code" class="crisp__code" spellcheck="false" autocapitalize="off" autocomplete="off" rows="6"></textarea>
+      <textarea id="code" class="crisp__code" spellcheck="false" autocapitalize="off" autocomplete="off" rows="8"></textarea>
       <div class="crisp__tokens" id="tokens" aria-label="Tokens"></div>
-      <div class="crisp__out"><pre id="crisp-out" aria-live="polite">Loads the interpreter (0.9 MB) when you arrive.</pre><span class="crisp__prompt">&gt;&gt; <i id="caret"></i></span></div>
+      <div class="crisp__out"><pre id="crisp-out" aria-live="polite">Loads the interpreter (1 MB) when you arrive.</pre><span class="crisp__prompt">&gt;&gt; <i id="caret"></i></span></div>
     </div>
     <div class="fig fig--tree" id="tree" role="img" aria-label="Syntax tree of the program"></div>
   </section>
@@ -120,25 +121,43 @@
   <section class="level level--kernel black" id="kernel">
     <div class="say">
       <h2>Kernel</h2>
-      <p><a href="https://github.com/XelXen/BlackBoldOS">BlackBoldOS</a> is a freestanding x86-64 kernel in Rust. This tab is running its actual ELF, all 20 KB, on an <a href="run/x86.js">emulator</a> written for this page. I checked it against QEMU: same input, same serial output, byte for byte.</p>
+      <p><a href="https://github.com/XelXen/BlackBoldOS">BlackBoldOS</a> is an operating system I wrote from scratch in Rust: kernel, filesystem, shell, text editor, and its own Crisp. This is version 0.2, running in your tab. Click its screen and type.</p>
+      <p class="minor">A browser can&rsquo;t run x86-64 code, so a <a href="run/x64.js">processor</a> written for this page turns it into WebAssembly as it goes. Tested against QEMU: same output, byte for byte.</p>
     </div>
     <div class="term" id="term">
-      <pre id="serial" aria-live="polite"></pre>
-      <label class="sr" for="tty">Type into the kernel&rsquo;s shell</label>
-      <input id="tty" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
+      <canvas id="screen" width="0" height="0" role="img" aria-label="The screen of BlackBoldOS"></canvas>
+      <p class="term__note" id="term-note">Loads the system and its disk (1.4 MB) when you arrive.</p>
+      <label class="sr" for="tty">Type into BlackBoldOS. Press escape twice to leave.</label>
+      <textarea id="tty" rows="1" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+      <pre class="sr" id="serial" role="log"></pre>
     </div>
     <div class="cpu">
-      <div class="cpu__keys">
-        <button type="button" class="key" data-type="help">help</button>
-        <button type="button" class="key" data-type="mem">mem</button>
-        <button type="button" class="key" data-type="about">about</button>
-        <button type="button" class="key" data-fault="0">Divide by zero</button>
-        <button type="button" class="key" data-fault="14">Page fault</button>
-        <button type="button" class="key" data-reset>Reboot</button>
+      <div class="cpu__keys cpu__keys--touch" role="group" aria-label="Keys that phones don&rsquo;t have">
+        <button type="button" class="key" data-key="Escape">esc</button>
+        <button type="button" class="key" data-key="Tab">tab</button>
+        <button type="button" class="key" data-key="ctrl-c">ctrl c</button>
+        <button type="button" class="key" data-key="ctrl-q">ctrl q</button>
+        <button type="button" class="key" data-key="F5">F5</button>
+        <button type="button" class="key" data-key="ArrowLeft" aria-label="Left">&larr;</button>
+        <button type="button" class="key" data-key="ArrowDown" aria-label="Down">&darr;</button>
+        <button type="button" class="key" data-key="ArrowUp" aria-label="Up">&uarr;</button>
+        <button type="button" class="key" data-key="ArrowRight" aria-label="Right">&rarr;</button>
+        <button type="button" class="key" data-key="Enter">enter</button>
+      </div>
+      <div class="cpu__keys" role="group" aria-label="Things to run">
+        <button type="button" class="key" data-run="zoom.crisp #">Zoom in</button>
+        <button type="button" class="key" data-run="life.crisp">Game of life</button>
+        <button type="button" class="key" data-run="edit zoom.crisp">Editor</button>
+        <button type="button" class="key" data-run="examples/tour.sh">Shell tour</button>
+        <button type="button" class="key" data-run="help">All commands</button>
+        <button type="button" class="key" data-crash>Crash the kernel</button>
+        <button type="button" class="key" data-reset>Pull the plug</button>
       </div>
       <dl class="regs" id="regs"></dl>
-      <p class="memcap">The 512 MB it was given, as the bootloader reported it. White is usable.</p>
+    </div>
+    <div class="memory">
       <div class="fig fig--mem" id="mem"></div>
+      <p class="memcap">Its memory, one square per page of 4 KB. The larger, the more recently something was written there.</p>
     </div>
   </section>
 
@@ -195,8 +214,8 @@ p 0 0 part1</textarea>
           <tr><th scope="row"><a href="https://github.com/XelXen/Adle">Adle</a></th><td>Local-first adaptive learning app. Alpha, with installers for three systems.</td><td>TypeScript, Electron, Python</td></tr>
           <tr><th scope="row"><a href="https://xelxen.github.io/foci/">foci</a></th><td>Focus companion for Windows.</td><td>Rust</td></tr>
           <tr><th scope="row"><a href="https://github.com/GDG-PSU/members">MemberPass</a></th><td>Member platform and NFC check-in kiosk for GDG@PSU.</td><td>TypeScript, Next.js, C++</td></tr>
-          <tr><th scope="row"><a href="https://github.com/XelXen/crisp">Crisp</a></th><td>Interpreted language with closures and a REPL.</td><td>Go</td></tr>
-          <tr><th scope="row"><a href="https://github.com/XelXen/BlackBoldOS">BlackBoldOS</a></th><td>x86-64 kernel that boots through UEFI.</td><td>Rust</td></tr>
+          <tr><th scope="row"><a href="https://github.com/XelXen/crisp">Crisp</a></th><td>Interpreted language with closures, arrays and a REPL.</td><td>Go</td></tr>
+          <tr><th scope="row"><a href="https://github.com/XelXen/BlackBoldOS">BlackBoldOS</a></th><td>x86-64 operating system with its own filesystem, shell and editor.</td><td>Rust</td></tr>
           <tr><th scope="row"><a href="https://github.com/XelXen/GiveawayBot">GiveawayBot</a></th><td>Telegram giveaways for 100,000+ members.</td><td>Python</td></tr>
           <tr><th scope="row"><a href="https://github.com/WOMM-PSU/doro">Doro</a></th><td>Campus task marketplace. HackPSU team project.</td><td>TypeScript, Next.js</td></tr>
           <tr><th scope="row">Photo pipeline</th><td>Compression and automatic culling for my family&rsquo;s studio, in resumable stages over a shared SQLite job store.</td><td>Rust, Python, ONNX</td></tr>

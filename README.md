@@ -13,10 +13,10 @@ To run it locally, serve the folder over HTTP. ES modules and WebAssembly don't 
 npx serve .
 ```
 
-Browsers can keep an old copy of a file for ten minutes after an update, and the new page with old styles looks broken. So the main site loads all of its files with a number, like `style.css?v=2`. When you change one of them, raise the number everywhere:
+Browsers can keep an old copy of a file for ten minutes after an update, and the new page with old styles looks broken. So the main site loads all of its files with a number, like `style.css?v=3`. When you change one of them, raise the number everywhere:
 
 ```sh
-sed -i 's/?v=2/?v=3/g' index.html zoom.js levels.js run/*.js
+sed -i 's/?v=3/?v=4/g' index.html zoom.js levels.js run/*.js
 ```
 
 ## Main site
@@ -29,8 +29,8 @@ sed -i 's/?v=2/?v=3/g' index.html zoom.js levels.js run/*.js
 | `levels.js` | What each level does |
 | `run/x64.js` | An x86-64 processor. It translates machine code into WebAssembly while it runs |
 | `run/pc.js` | The computer around it: memory, screen, keyboard, serial port, clock and disk. Also does what Limine does before a kernel starts |
-| `run/pc-worker.js` | Runs that computer off the main thread |
-| `run/console.js` | The page's end of it: puts the screen on a canvas, sends the keys |
+| `run/pc-worker.js` | Runs that computer off the main thread. Gets back what has left its screen, for whoever scrolls |
+| `run/console.js` | The page's end of it: puts the screen on a canvas, sends the keys, knows what a wheel and a finger want, and fills the display |
 | `run/blackboldos.elf.gz` | The kernel of BlackBoldOS 0.2 |
 | `run/disk.img.gz` | Its disk with all programs, 16 MB before packing |
 | `run/disk/` | The files that are only on this disk |
@@ -52,9 +52,11 @@ gzip -9nc crisp.wasm > $SITE/run/crisp.wasm.gz
 
 ### Update BlackBoldOS
 
-In a copy of the [BlackBoldOS source](https://github.com/XelXen/BlackBoldOS). `DISK` is the path to its disk tool, `target/<your rust host>/release/disk`:
+In a copy of the [BlackBoldOS source](https://github.com/XelXen/BlackBoldOS), newer than v0.2: full screen needs a system that takes a new size while it runs. `DISK` is the path to its disk tool, `target/<your rust host>/release/disk`:
 
 ```sh
+# or the names of folders on your computer end up in its error messages
+export CARGO_TARGET_X86_64_UNKNOWN_NONE_RUSTFLAGS="--remap-path-prefix=$(rustc --print sysroot)/lib/rustlib/src/rust=/rust"
 python scripts/build.py
 gzip -9nc esp/boot/blackboldos.elf > $SITE/run/blackboldos.elf.gz
 $DISK create site.img 16

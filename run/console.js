@@ -1,4 +1,4 @@
-// The page's end of BlackBoldOS: its screen on a canvas, and your keys on the way to it.
+// The page's end of BlackBoldOS: its screen on a canvas, your keys on the way to it, and what a wheel and a finger do there.
 
 // what a terminal sends for the keys that aren't letters
 const LETTERED = { ArrowUp: "A", ArrowDown: "B", ArrowRight: "C", ArrowLeft: "D", End: "F", Home: "H", F1: "P", F2: "Q", F3: "R", F4: "S" };
@@ -24,44 +24,40 @@ function sequence(e) {
 const EMPTY = "  "; // phones only say how the text changed, so there has to be some that can be deleted
 const LETTER = [10, 20], EDGE = 5;
 
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+
 export class Console {
   /**
-   * box: what the screen has to fit into. canvas, input and log are in it, the last one is what screen readers read.
-   * inside(state): how it goes in there, failed(why): not at all
+   * box: what fills the display in full screen. room: the part of it that the screen has to fit into. canvas and input are in there.
+   * log: what screen readers read. inside(state): how it goes in the machine, failed(why): not at all. grown(large): full screen, or back
    */
-  constructor({ box, canvas, input, log, inside, failed }) {
-    Object.assign(this, { box, canvas, input, log, inside, failed });
+  constructor({ box, room, canvas, input, log, inside, failed, grown }) {
+    Object.assign(this, { box, room, canvas, input, log, inside, failed, grown });
     this.ctx = canvas.getContext("2d", { alpha: false });
-    this.width = this.height = 0; this.text = this.said = ""; this.brackets = false;
-    this.listen();
+    this.width = this.height = this.columns = this.rows = 0; this.text = this.said = ""; this.brackets = false;
+    this.at = { x: 0, y: 0 }; this.left = 0;
+    this.used = this.large = false; // did somebody click it, or a button for it? does it fill the display?
+    this.listen(); this.turn(); this.spread();
   }
 
   // ---------- the machine ----------
 
   /** switches it on, or off and on again. then the shell gets this command, if there is one */
-  start(run) {
-    // letters are 10 by 20 pixels, and that many pixels of the display are one of these. not too small to read
-    const { box } = this, dpr = devicePixelRatio || 1;
-    let scale = Math.max(1, Math.ceil(1.28 * dpr) / 2);
-    while ((box.clientHeight * dpr) / scale > 1310 || (box.clientWidth * dpr) / scale > 3400) scale += dpr < 1.5 ? 1 : 0.5; // it can't have more pixels than that
-    const [width, height] = [box.clientWidth, box.clientHeight].map((room, i) => {
-      const most = [2390, 1300][i], least = [30, 9][i], size = (LETTER[i] * scale) / dpr; // of a letter on the page
-      const step = [1, 2, 3].find((n) => Math.abs(n * size - Math.round(n * size)) < 1e-6) ?? 1; // whole numbers are sharp everywhere
-      const n = Math.floor(Math.min((room - 2 * EDGE) / size, most / LETTER[i]) + 1e-6);
-      return Math.max(least, n - (n % step)) * LETTER[i];
-    });
-    this.scale = scale;
+  start(run, fills) {
     if (!this.worker) {
-      try { this.worker = new Worker(new URL("pc-worker.js?v=2", import.meta.url), { type: "module" }); } catch (e) { this.failed(e.message); return; }
+      try { this.worker = new Worker(new URL("pc-worker.js?v=3", import.meta.url), { type: "module" }); } catch (e) { this.failed(e.message); return; }
       this.worker.onerror = (e) => this.failed(e.message ?? "");
       this.worker.onmessage = ({ data }) => this.answer(data);
     }
-    this.text = this.rest = ""; this.brackets = false;
-    this.worker.postMessage({ width, height, run });
+    this.text = this.rest = ""; this.brackets = this.program = false; this.above = true; this.below = false;
+    this.again = null; this.resize(); this.again = fills ? run : null;
+    this.send({ start: true, run });
   }
-  run(command) { if (this.state === "off" || this.state === "stopped") this.start(command); else this.send({ run: command }); }
+  /** fills: it draws something as large as the screen. when that changes it runs again, unless somebody typed something since */
+  run(command, fills) { if (this.isOff()) this.start(command, fills); else { this.again = fills ? command : null; this.left = 0; this.send({ run: command }); } }
+  isOff() { return this.state === "off" || this.state === "stopped"; }
   send(what) { this.worker?.postMessage(what); }
-  type(text) { if (text) this.send({ text }); }
+  type(text) { if (text) { this.again = null; this.left = 0; this.send({ text }); } }
   /** a key by its name, like F5 or ctrl-c */
   press(name) { const ctrlKey = name.startsWith("ctrl-"); this.type(sequence({ key: ctrlKey ? name.slice(5) : name, ctrlKey, shiftKey: false, altKey: false, getModifierState: () => false })); }
 
@@ -74,26 +70,104 @@ export class Console {
       // where somebody types, few lines change. phones move the page so that this one can be seen
       if (rows <= 4 * LETTER[1]) this.input.style.top = `${((from + rows / 2) / height) * 100}%`;
     } else if (data.text) this.read(data.text);
+    else if ("program" in data) Object.assign(this, data);
+    else if (data.rest) { if (!this.left && !this.held) this.glide(data.rest * this.canvas.clientHeight / this.height, 30); }
     else if (data.state) { this.state = data.state; this.inside(data); }
     else if ("fail" in data) this.failed(data.fail);
   }
 
-  /** puts the screen into its box, on whole pixels of the display so that letters are sharp. at: where the box is on the page */
+  // ---------- its size ----------
+
+  /** the terminal gets as many letters as there is room for */
+  resize() {
+    // letters are 10 by 20 pixels, and that many pixels of the display are one of these. not too small to read
+    // with a whole display there's room for larger ones
+    const { room } = this, dpr = devicePixelRatio || 1;
+    let scale = Math.max(1, Math.ceil((this.large && room.clientWidth > 900 ? 1.5 : 1.28) * dpr) / 2);
+    while ((room.clientHeight * dpr) / scale > 1610 || (room.clientWidth * dpr) / scale > 3400) scale += dpr < 1.5 ? 1 : 0.5; // it can't have more pixels than that
+    const [columns, rows] = [room.clientWidth, room.clientHeight].map((space, i) => {
+      const most = [2390, 1600][i], least = [30, 9][i], size = (LETTER[i] * scale) / dpr; // of a letter on the page
+      const step = [1, 2, 3].find((n) => Math.abs(n * size - Math.round(n * size)) < 1e-6) ?? 1; // whole numbers are sharp everywhere
+      const n = Math.floor(Math.min((space - 2 * EDGE) / size, most / LETTER[i]) + 1e-6);
+      return Math.max(least, n - (n % step));
+    });
+    const wider = columns !== this.columns;
+    this.scale = scale;
+    if (!wider && rows === this.rows) return;
+    this.columns = columns; this.rows = rows;
+    this.send({ size: [columns, rows] });
+    if (wider && this.again && !this.isOff()) this.send({ run: this.again, clean: true });
+  }
+
+  /** puts the screen into its room, on whole pixels of the display so that letters are sharp. at: where the box is on the page */
   place(at = this.at) {
-    const { box, canvas, width, height } = this;
     this.at = at;
+    const { box, room, canvas, width, height, large } = this;
     if (!width) return;
-    const dpr = devicePixelRatio || 1, fit = Math.min(box.clientWidth / width, box.clientHeight / height) * dpr, line = parseFloat(getComputedStyle(box).borderLeftWidth);
-    // its size stays the same until the next start. in a smaller window it shrinks to fit, in a much larger one it grows
-    const scale = (fit < this.scale ? fit : Math.max(this.scale, Math.floor(2 * fit) / 2)) / dpr;
+    const dpr = devicePixelRatio || 1, line = parseFloat(getComputedStyle(box).borderLeftWidth), [x, y] = large ? [0, 0] : [at.x + line, at.y + line];
+    // while the size changes, there can be a picture that's still too large
+    const scale = Math.min(this.scale, Math.min(room.clientWidth / width, room.clientHeight / height) * dpr) / dpr;
     // browsers cut positions and sizes off after a 64th of a pixel. a little more, and what was meant to be whole stays it
     const exactly = (v) => `${(v * dpr + 0.004) / dpr}px`;
-    const grid = Number.isInteger(dpr) ? 1 : dpr, middle = (from, room, size) => exactly(Math.round((from + line + (room - size * scale) / 2) * grid) / grid - from - line);
+    const grid = Number.isInteger(dpr) ? 1 : dpr, middle = (from, space, size) => exactly(Math.round((from + (space - size * scale) / 2) * grid) / grid - from);
     Object.assign(canvas.style, {
-      width: exactly(width * scale), height: exactly(height * scale), left: middle(at.x, box.clientWidth, width), top: middle(at.y, box.clientHeight, height),
+      width: exactly(width * scale), height: exactly(height * scale), left: middle(x, room.clientWidth, width), top: middle(y, room.clientHeight, height),
       imageRendering: Math.abs(scale * dpr - Math.round(scale * dpr)) < 1e-6 ? "pixelated" : "auto",
     });
   }
+
+  /** follows its room, and what else changes the size of that */
+  spread() {
+    const { box, room } = this, view = visualViewport;
+    let later = 0, sleepy = 0;
+    new ResizeObserver(() => {
+      if (!this.worker) return;
+      this.place(); clearTimeout(later);
+      later = setTimeout(() => { this.resize(); this.place(); }, 120); // somebody who pulls at a window isn't done yet
+    }).observe(room);
+    // a keyboard on the screen covers a part of it
+    this.fit = () => {
+      if (!this.large) box.style.padding = "";
+      else if (view.scale < 1.05) box.style.padding = `${view.offsetTop}px 0 ${Math.max(0, box.offsetHeight - view.offsetTop - view.height)}px`;
+    };
+    view.addEventListener("resize", this.fit); view.addEventListener("scroll", this.fit);
+    let moving = false;
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement) this.shrink();
+      else if (!this.large) document.exitFullscreen(); // somebody left before the browser was there
+      else {
+        // the page itself is what came last now, and that belongs below this
+        const typing = document.activeElement === this.input;
+        moving = true; box.hidePopover(); box.showPopover(); moving = false;
+        if (typing) this.focus();
+      }
+    });
+    box.addEventListener("beforetoggle", (e) => { if (e.newState === "closed" && !moving) this.fill(false); });
+    box.addEventListener("toggle", (e) => { if (e.newState === "closed") box.removeAttribute("popover"); });
+    // the button to leave is only there while the mouse moves
+    box.addEventListener("pointermove", (e) => {
+      if (!e.movementX && !e.movementY) return;
+      box.classList.add("is-awake"); clearTimeout(sleepy); sleepy = setTimeout(() => box.classList.remove("is-awake"), 2000);
+    });
+  }
+  fill(large) {
+    if (large === this.large) return;
+    this.large = large; this.box.classList.toggle("is-large", large);
+    this.grown(large); this.fit();
+    if (!large && document.fullscreenElement) document.exitFullscreen();
+  }
+
+  /** it fills the window, and the window fills the display. some browsers never answer to the second, then the first has to do */
+  grow() {
+    const { box } = this, mouse = matchMedia("(any-pointer: fine)").matches;
+    if (this.large) return;
+    // auto means that the back button of a phone closes it, but also that full screen does
+    box.popover = mouse ? "manual" : "auto"; box.showPopover(); this.fill(true);
+    // with a finger, one has to see what a keyboard on the screen leaves, and only the window knows that. escape is for the
+    // system where that's possible, and twice still leaves
+    if (mouse) document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).then(() => navigator.keyboard?.lock?.(["Escape"])).catch(() => {});
+  }
+  shrink() { if (this.large) this.box.hidePopover(); }
 
   // ---------- what it says, for those who can't see the screen ----------
 
@@ -117,19 +191,80 @@ export class Console {
     }, 250);
   }
 
+  // ---------- looking back ----------
+
+  // The system has no mouse. But it can go back to what has left the screen, and the editor can scroll, and both have keys for it.
+  // The thread of the machine knows them. Where that ends the page goes on, though never in the middle of a movement: every box
+  // that scrolls in a page works like this. And only for somebody who uses the terminal, or one would get stuck on the way through.
+
+  turn() {
+    const { box } = this;
+    let taken = -1e4, passed = -1e4, finger = null;
+    /** is this movement for the terminal? */
+    const takes = (down, now) => {
+      if (this.large) return true; // there's nothing else
+      if (!(this.used || document.activeElement === this.input) || this.isOff() || now - passed < 450) return false;
+      if (!(down > 0 ? this.below : this.above) && now - taken > 600) return false;
+      taken = now; return true;
+    };
+    box.addEventListener("wheel", (e) => {
+      if (e.ctrlKey || !e.cancelable) return; // that's for a larger page, or in the middle of a movement
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { if (this.large) e.preventDefault(); return; }
+      if (!takes(e.deltaY, e.timeStamp)) return;
+      e.preventDefault();
+      const { line } = this;
+      this.glide(Math.abs(e.deltaY) < 3 * line ? e.deltaY : Math.round(e.deltaY / line) * line, 50); // a wheel goes by whole lines
+    }, { passive: false });
+    addEventListener("wheel", (e) => { if (!e.defaultPrevented) passed = e.timeStamp; }, { passive: true });
+
+    box.addEventListener("touchstart", ({ touches: [{ clientX: x, clientY: y }], timeStamp }) => { this.left = 0; finger = { x, y, at: timeStamp, speed: 0 }; }, { passive: true });
+    box.addEventListener("touchmove", (e) => {
+      if (!finger || !e.cancelable) return;
+      if (e.touches.length > 1) { finger = null; return; }
+      const [{ clientX: x, clientY: y }] = e.touches, down = finger.y - y;
+      finger.ours ??= Math.abs(down) >= Math.abs(finger.x - x) && takes(down, e.timeStamp); // the first one decides
+      if (finger.ours || this.large) e.preventDefault();
+      if (!finger.ours) return;
+      this.held = true; this.glide(down, 0);
+      finger = { x, y, ours: true, at: e.timeStamp, speed: 0.3 * finger.speed + (0.7 * down) / Math.max(1, e.timeStamp - finger.at) };
+    }, { passive: false });
+    for (const ev of ["touchend", "touchcancel"]) box.addEventListener(ev, (e) => {
+      this.held = false;
+      if (finger?.ours) this.glide(e.timeStamp - finger.at < 60 ? finger.speed * 325 : 0, 325); // it goes on for a while
+      finger = null;
+    }, { passive: true });
+  }
+
+  /** the height of a line of text, on the page */
+  get line() { return (LETTER[1] * this.canvas.clientHeight) / this.height; }
+  /** goes down by so many pixels of the page, slower and slower, for about so many milliseconds. the last bit is to a whole line */
+  glide(by, over) {
+    this.left += by; this.slow = still.matches ? 0 : over;
+    if (this.gliding) return;
+    let last = performance.now() - 8;
+    const step = (now) => {
+      let part = this.slow ? this.left * (1 - Math.exp(-Math.max(4, now - last) / this.slow)) : this.left;
+      if (Math.abs(this.left - part) < 0.5) part = this.left;
+      last = now; this.left -= part;
+      this.send({ scroll: (-part * this.height) / (this.canvas.clientHeight || 1), ends: !this.left && !this.held });
+      this.gliding = this.left ? requestAnimationFrame(step) : 0;
+    };
+    this.gliding = requestAnimationFrame(step);
+  }
+
   // ---------- keys ----------
 
   listen() {
-    const { box, input } = this;
+    const { room, input } = this;
     let before = EMPTY, escaped = -1e4;
     const reset = () => { input.value = before = EMPTY; };
     reset();
-    box.addEventListener("click", () => this.focus());
+    room.addEventListener("click", () => this.focus());
+    input.addEventListener("focus", () => { this.used = true; });
     input.addEventListener("keydown", (e) => {
-      if (e.shiftKey && !e.ctrlKey && (e.key === "PageUp" || e.key === "PageDown")) {
-        // the kernel scrolls back, but only when its own keyboard asks for it: shift, the key, both up again
-        const code = e.key === "PageUp" ? 0x49 : 0x51;
-        e.preventDefault(); this.send({ keys: [0x2a, 0xe0, code, 0xe0, code | 0x80, 0xaa] }); return;
+      // the shell does nothing with these. half a screen
+      if (!this.program && !e.ctrlKey && !e.altKey && (e.key === "PageUp" || e.key === "PageDown")) {
+        e.preventDefault(); this.glide((e.key === "PageUp" ? -1 : 1) * Math.floor(this.rows / 2) * this.line, 50); return;
       }
       // whoever knows ctrl-w from other shells would close the page with it
       if (e.key === "Control" && !MAC) onbeforeunload = (e) => e.preventDefault();
@@ -137,10 +272,10 @@ export class Console {
       if (e.ctrlKey && !e.altKey && e.key === "v" && !this.brackets) return;
       const s = sequence(e);
       if (s === null) return;
-      e.preventDefault(); this.type(s);
-      if (e.key !== "Escape") return;
-      if (e.timeStamp - escaped < 500) input.blur(); // twice leaves
-      escaped = e.timeStamp;
+      e.preventDefault();
+      if (e.key !== "Escape") this.type(s);
+      else if (e.timeStamp - escaped > 500) { this.type(s); escaped = e.timeStamp; }
+      else { escaped = -1e4; if (this.large) this.shrink(); else { this.used = false; input.blur(); } } // twice leaves
     });
     const calm = () => { onbeforeunload = null; };
     input.addEventListener("keyup", (e) => { if (!e.ctrlKey) calm(); });

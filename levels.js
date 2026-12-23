@@ -1,5 +1,5 @@
 // The nine levels. Each one says what it draws and which solid shape you fall into.
-import { Console } from "./run/console.js?v=2";
+import { Console } from "./run/console.js?v=3";
 
 const TAU = Math.PI * 2;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -401,7 +401,7 @@ const language = {
     const start = () => {
       st.w?.terminate(); clearTimeout(timer);
       ready = busy = false;
-      st.w = new Worker("run/crisp-worker.js?v=2");
+      st.w = new Worker("run/crisp-worker.js?v=3");
       st.w.onerror = () => say("The interpreter didn’t load.");
       st.w.onmessage = ({ data }) => {
         if (data.fail) { say("The interpreter didn’t load. " + data.fail); return; }
@@ -511,14 +511,14 @@ const PAGES = 2048; // of memory, 4 KB each. that's 8 MB of its 128, it never ne
 const kernel = {
   id: "kernel", ground: "#000",
   setup(el, st, env) {
-    const q = (s) => el.querySelector(s), note = q("#term-note"), plug = q("[data-reset]"), touch = matchMedia("(pointer: coarse)"), values = {};
+    const q = (s) => el.querySelector(s), note = q("#term-note"), plug = q("[data-reset]"), keys = q(".cpu__keys--touch"), touch = matchMedia("(pointer: coarse)"), values = {};
     q("#regs").append(...["rip", "cr3", "rsp", "ring", "rax", "interrupts", "instructions", "per second", "translated", "state"].map((n) => {
       const d = document.createElement("div"), t = document.createElement("dt"), v = values[n] = document.createElement("dd");
       t.textContent = n; v.textContent = "–"; d.append(t, v); return d;
     }));
     st.used = new Uint8Array(PAGES); st.heat = new Float32Array(PAGES);
     st.pc = new Console({
-      box: q("#term"), canvas: q("#screen"), input: q("#tty"), log: q("#serial"),
+      box: q("#term-box"), room: q("#term-room"), canvas: q("#screen"), input: q("#tty"), log: q("#serial"),
       inside(s) {
         const say = (e, text) => { if (e.textContent !== text) e.textContent = text; };
         for (const n of ["rip", "rsp", "rax", "cr3", "state"]) say(values[n], s[n]);
@@ -529,27 +529,34 @@ const kernel = {
         const off = s.state === "off";
         say(note, off ? "It’s switched off." : ""); el.classList.toggle("is-off", off);
         say(plug, off || s.state === "stopped" ? "Start it again" : "Pull the plug");
+        if (off) st.pc.shrink();
         env.redraw();
       },
       failed(why) { el.classList.add("is-off"); note.textContent = `It doesn’t run in this browser. ${why}`; },
+      grown(large) { if (large) q("#term-box").append(keys); else q(".cpu").prepend(keys); }, // they come along
     });
-    st.first = () => { note.textContent = "Loading the system and its disk."; st.pc.start("zoom.crisp"); };
+    st.first = () => { note.textContent = "Loading the system and its disk."; st.pc.start("zoom.crisp", true); };
     let deeper = 0;
     const click = (s, f) => el.querySelectorAll(s).forEach((b) => b.addEventListener("click", (e) => {
       if (!st.pc.worker) return;
+      st.pc.used = true;
       f(b); if (e.detail && !touch.matches) st.pc.focus(); // with a mouse one wants to type next
     }));
-    click("[data-run]", (b) => st.pc.run(b.dataset.run.replace("#", () => (deeper = (deeper % 20) + 1))));
+    click("[data-run]", (b) => st.pc.run(b.dataset.run.replace("#", () => (deeper = (deeper % 20) + 1)), "fills" in b.dataset));
     click("[data-crash]", () => st.pc.send({ crash: true }));
     click("[data-reset]", () => { deeper = 0; st.pc.start(); });
     click("[data-key]", (b) => st.pc.press(b.dataset.key));
     // the keyboard of a phone should stay open while one uses these
-    for (const ev of ["pointerdown", "mousedown"]) q(".cpu__keys--touch").addEventListener(ev, (e) => e.preventDefault());
+    for (const ev of ["pointerdown", "mousedown"]) keys.addEventListener(ev, (e) => e.preventDefault());
+    click("[data-leave]", () => st.pc.shrink());
+    const grow = q("#term-grow");
+    grow.hidden = !grow.showPopover;
+    grow.addEventListener("click", () => { st.pc.used = true; st.pc.grow(); if (!touch.matches) st.pc.focus(); });
     st.look = () => { if (st.pc.worker) st.pc.send({ live: st.here && !document.hidden }); };
     document.addEventListener("visibilitychange", st.look);
   },
   enter(l) { const st = l.state; st.here = true; if (st.pc.worker) st.look(); else st.first(); },
-  leave(l) { const st = l.state; if (st.here) { st.here = false; st.look(); } },
+  leave(l) { const st = l.state; if (st.here) { st.here = st.pc.used = false; st.look(); } },
   layout(l) {
     const st = l.state, f = l.rect("#mem"), cols = f.w > 1500 ? 256 : f.w > 620 ? 128 : 64, size = f.w / cols;
     st.door = { 64: 547, 128: 579, 256: 640 }[cols]; // all of them belong to the kernel, and are always in use

@@ -13,9 +13,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hubot+Sans:wdth,wght@75..125,300..900&family=Martian+Mono:wdth,wght@75..112.5,300..800&display=swap">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <script>document.documentElement.classList.add("js")</script>
-<script type="module" src="zoom.js?v=2"></script>
+<script type="module" src="zoom.js?v=3"></script>
 </head>
 <body>
 
@@ -125,11 +125,17 @@
       <p class="minor">A browser can&rsquo;t run x86-64 code, so a <a href="run/x64.js">processor</a> written for this page turns it into WebAssembly as it goes. Tested against QEMU: same output, byte for byte.</p>
     </div>
     <div class="term" id="term">
-      <canvas id="screen" width="0" height="0" role="img" aria-label="The screen of BlackBoldOS"></canvas>
-      <p class="term__note" id="term-note">Loads the system and its disk (1.4 MB) when you arrive.</p>
-      <label class="sr" for="tty">Type into BlackBoldOS. Press escape twice to leave.</label>
-      <textarea id="tty" rows="1" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
-      <pre class="sr" id="serial" role="log"></pre>
+      <div class="term__box" id="term-box">
+        <div class="term__room" id="term-room">
+          <canvas id="screen" width="0" height="0" role="img" aria-label="The screen of BlackBoldOS"></canvas>
+          <p class="term__note" id="term-note">Loads the system and its disk (1.4 MB) when you arrive.</p>
+          <label class="sr" for="tty">Type into BlackBoldOS. Press escape twice to leave.</label>
+          <textarea id="tty" rows="1" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+        </div>
+        <pre class="sr" id="serial" role="log"></pre>
+        <button type="button" class="key term__leave" data-leave>Leave full screen</button>
+      </div>
+      <button type="button" class="term__grow" id="term-grow"><span>Full screen</span></button>
     </div>
     <div class="cpu">
       <div class="cpu__keys cpu__keys--touch" role="group" aria-label="Keys that phones don&rsquo;t have">
@@ -143,9 +149,10 @@
         <button type="button" class="key" data-key="ArrowUp" aria-label="Up">&uarr;</button>
         <button type="button" class="key" data-key="ArrowRight" aria-label="Right">&rarr;</button>
         <button type="button" class="key" data-key="Enter">enter</button>
+        <button type="button" class="key" data-leave aria-label="Leave full screen">leave</button>
       </div>
       <div class="cpu__keys" role="group" aria-label="Things to run">
-        <button type="button" class="key" data-run="zoom.crisp #">Zoom in</button>
+        <button type="button" class="key" data-run="zoom.crisp #" data-fills>Zoom in</button>
         <button type="button" class="key" data-run="life.crisp">Game of life</button>
         <button type="button" class="key" data-run="edit zoom.crisp">Editor</button>
         <button type="button" class="key" data-run="examples/tour.sh">Shell tour</button>

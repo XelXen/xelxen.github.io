@@ -18,25 +18,34 @@ fn numbers(text) {
   return all;
 }
 
-// the kernel says: 960 x 600 pixels, 96 x 30 letters of 10 x 20
-let screen = numbers(read("/proc/screen"));
-let width = floor(screen[2] / 2);
-let height = screen[3] - 1;
-
+let screen = "";
+let width = 0;
+let height = 0;
 let alive = [];     // 1 or 0
 let age = [];       // generations
 let near = [];      // the 8 places around each
-while (len(alive) < width * height) {
-  let x = len(alive) % width;
-  let y = floor(len(alive) / width);
-  let left = (x + width - 1) % width;
-  let right = (x + 1) % width;
-  let up = (y + height - 1) % height * width;
-  let down = (y + 1) % height * width;
-  y = y * width;
-  push(near, [up + left, up + x, up + right, y + left, y + right, down + left, down + x, down + right]);
-  push(age, 0);
-  push(alive, floor(rand() + 0.3));
+
+// a new world, as large as the screen is now
+fn begin() {
+  // the kernel says: 960 x 600 pixels, 96 x 30 letters of 10 x 20
+  screen = read("/proc/screen");
+  let size = numbers(screen);
+  width = floor(size[2] / 2);
+  height = size[3] - 1;
+  alive = []; age = []; near = [];
+  while (len(alive) < width * height) {
+    let x = len(alive) % width;
+    let y = floor(len(alive) / width);
+    let left = (x + width - 1) % width;
+    let right = (x + 1) % width;
+    let up = (y + height - 1) % height * width;
+    let down = (y + 1) % height * width;
+    y = y * width;
+    push(near, [up + left, up + x, up + right, y + left, y + right, down + left, down + x, down + right]);
+    push(age, 0);
+    push(alive, floor(rand() + 0.3));
+  }
+  print("\e[2J\e[?25l");     // without a cursor
 }
 
 // by age: nobody, new, young, older, and old from 9 on
@@ -44,8 +53,8 @@ let looks = ["\e[38;5;236m· ", "\e[97m● ", "\e[96m● "];
 while (len(looks) < 9) { push(looks, "\e[36m● "); }
 push(looks, "\e[34m● ");
 
-print("\e[2J\e[?25l");     // without a cursor
 while (generations > 0) {
+  if (read("/proc/screen") != screen) { begin(); }     // also when somebody changes it
   let next = [];
   let picture = "\e[H";
   let line = "";

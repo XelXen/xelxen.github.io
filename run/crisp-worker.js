@@ -1,6 +1,6 @@
 // Runs the real Crisp interpreter (Go, compiled to WebAssembly) off the main
 // thread, so a program that never ends can be stopped without freezing the page.
-importScripts("wasm_exec.js?v=2");
+importScripts("wasm_exec.js?v=3");
 
 let module, running, out = "", told = 0, later = 0;
 
@@ -20,7 +20,7 @@ const finish = (result) => {
 };
 
 async function load() {
-  const res = await fetch("crisp.wasm.gz?v=2");
+  const res = await fetch("crisp.wasm.gz?v=3");
   if (!res.ok) throw new Error("crisp.wasm.gz: " + res.status);
   let bytes = new Uint8Array(await res.arrayBuffer());
   // Some servers decode .gz for us. Only decompress if it still is gzip.

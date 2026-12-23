@@ -5,7 +5,7 @@
 // that shape until it covers the screen, and by then it *is* the next level.
 // Graphics are redrawn on one canvas at every zoom, so they never blur.
 
-import { levels } from "./levels.js?v=2";
+import { levels } from "./levels.js?v=3";
 
 const $ = (s) => document.querySelector(s);
 const canvas = $("#field"), ctx = canvas.getContext("2d");
@@ -211,6 +211,7 @@ addEventListener("keydown", (e) => {
 // Tabbing into a level that is not on screen brings it on screen.
 $("#stage").addEventListener("focusin", (e) => {
   $("#stage").scrollTop = 0;
+  if (e.target.closest(".is-large")) return; // it covers the page, wherever that is
   const i = L.findIndex((l) => l.el.contains(e.target)), here = locate(scrollY);
   if (i >= 0 && (here.i !== i || here.t > 0.02)) go(i, true);
   if (i >= 0 && L[i].pan) {
@@ -221,7 +222,12 @@ $("#stage").addEventListener("focusin", (e) => {
 
 addEventListener("scroll", wake, { passive: true });
 let lastW = 0;
-addEventListener("resize", () => { if (innerWidth !== lastW || Math.abs(innerHeight - H) > 120) { lastW = innerWidth; measure(); } });
+const resized = () => {
+  // while something fills the display, the page behind it stays as it was
+  if (document.fullscreenElement || (innerWidth === lastW && Math.abs(innerHeight - H) <= 120)) return;
+  lastW = innerWidth; measure();
+};
+addEventListener("resize", resized); document.addEventListener("fullscreenchange", resized);
 calm.addEventListener("change", () => { env.calm = calm.matches; env.redraw(); });
 history.scrollRestoration = "manual";
 

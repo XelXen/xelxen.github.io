@@ -4,7 +4,7 @@
 // It has what BlackBoldOS asks for, and nothing more. This file doesn't know anything about web pages: the
 // worker of the page uses it, and so do the tests.
 
-import { Processor, RAM } from "./x64.js?v=2";
+import { Processor, RAM } from "./x64.js?v=3";
 
 const PAGE = 4096, MiB = 1 << 20, LARGE = 2 * MiB;
 // what is where in physical memory

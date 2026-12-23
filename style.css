@@ -160,9 +160,28 @@ input[type="range"]::-moz-range-thumb { width: 0.85rem; height: 1.6rem; backgrou
 .fig--tree { min-height: 18rem; }
 
 /* ---------- 5: kernel ---------- */
-.term { position: relative; min-width: 0; height: clamp(19rem, 60vh, 34rem); border: 2px solid var(--fg); background: #08080c; cursor: text; }
-.term:focus-within { outline: 3px solid var(--fg); outline-offset: 3px; }
-@media (pointer: fine) { .term:focus-within::after { content: "Esc twice to leave"; position: absolute; right: 0.9rem; bottom: -0.55rem; padding: 0 0.5em; background: var(--bg); font: 500 0.6875rem/1 var(--mono); font-stretch: 75%; } }
+.term { position: relative; min-width: 0; height: clamp(19rem, 60vh, 34rem); }
+.term__box { position: absolute; inset: 0; display: flex; flex-direction: column; width: auto; height: auto; margin: 0; padding: 0; border: 2px solid var(--fg); background: #08080c; color: inherit; overflow: visible; }
+.term__room { position: relative; flex: 1; min-height: 0; cursor: text; }
+.term__box:focus-within { outline: 3px solid var(--fg); outline-offset: 3px; }
+/* these two are written on the border */
+.term__grow, .term__box:focus-within::after { position: absolute; font: 500 0.6875rem/1 var(--mono); font-stretch: 75%; }
+@media (pointer: fine) { .term__box:focus-within::after { content: "Esc twice to leave"; right: 0.9rem; bottom: -0.55rem; padding: 0 0.5em; background: var(--bg); } }
+.term__grow { right: 0.9rem; top: -1.25rem; padding: 0.7rem 0; border: 0; background: none; cursor: pointer; }
+.term__grow span { padding: 0 0.5em; background: var(--bg); }
+.term__grow:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.25em; }
+@media (pointer: coarse) { .term__grow { top: -1.6rem; padding: 1rem 0; font-size: 0.8125rem; } }
+/* as large as the window, and that as large as the display */
+.term__box.is-large { position: fixed; border: 0; outline: 0; }
+:root:fullscreen body { overflow: hidden; }
+.term__box.is-large::after { content: none; }
+.term__leave, .key[data-leave] { display: none; }
+@media (pointer: fine) {
+  .is-large .term__leave { display: block; position: absolute; right: 1rem; top: 1rem; background: var(--bg); opacity: 0; transition: opacity 0.2s; }
+  .is-large.is-awake .term__leave, .is-large .term__leave:focus-visible { opacity: 1; }
+  .is-large .term__leave:hover { background: var(--fg); }
+  .is-large:not(.is-awake) .term__room { cursor: none; }
+}
 #screen { position: absolute; display: block; }
 .is-off #screen { visibility: hidden; }
 .term__note { position: absolute; inset: 0; display: grid; place-content: center; padding: 1rem; text-align: center; color: var(--soft); pointer-events: none; }
@@ -172,6 +191,14 @@ input[type="range"]::-moz-range-thumb { width: 0.85rem; height: 1.6rem; backgrou
 .cpu__keys--touch { display: none; }
 @media (pointer: coarse) { .cpu__keys--touch { display: grid; grid-template-columns: repeat(5, 1fr); } }
 .cpu__keys--touch .key { padding: 0.2rem 0; font: 500 0.75rem/1 var(--mono); font-stretch: 87.5%; }
+.is-large .cpu__keys--touch { grid-template-columns: repeat(6, 1fr); padding: 0.4rem; background: var(--bg); }
+.is-large .cpu__keys--touch .key { display: block; }
+.is-large .cpu__keys--touch [data-key="Enter"] { grid-area: 2 / 5 / 3 / 7; }
+.is-large .cpu__keys--touch [data-leave] { grid-area: 1 / 6; }
+@media (min-width: 40rem) {
+  .is-large .cpu__keys--touch { grid-template-columns: repeat(11, 1fr); }
+  .is-large .cpu__keys--touch :is([data-key="Enter"], [data-leave]) { grid-area: auto; }
+}
 .regs { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 0 1.2rem; font: 400 0.6875rem/1.7 var(--mono); font-stretch: 75%; }
 .regs div { display: flex; justify-content: space-between; gap: 0.5rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .regs dt { color: var(--soft); }

@@ -1,46 +1,50 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ERROR 404</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body {
-      width: 100%; height: 100%;
-      background: #0a0a0a;
-      color: #4a4a4a;
-      font-family: 'IBM Plex Mono', monospace;
-      display: flex; align-items: center; justify-content: center;
-      user-select: none;
-    }
-    .error { font-size: 10px; letter-spacing: 0.12em; text-align: center; }
-    .return-link {
-      display: inline-block;
-      margin-top: 20px;
-      padding: 8px 12px;
-      border: 1px solid #2a2a2a;
-      color: #e8e8e8;
-      text-decoration: none;
-      letter-spacing: 0.12em;
-      transition: color 0.15s, border-color 0.15s, background 0.15s;
-    }
-    .return-link:hover {
-      border-color: #e8e8e8;
-      background: #141414;
-    }
-    .return-link:focus-visible {
-      outline: 1px solid #e8e8e8;
-      outline-offset: 3px;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>404</title>
+<link rel="icon" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hubot+Sans:wdth,wght@75..125,400..900&display=swap">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100svh; display: flex; align-items: flex-end; background: #fff; font: 500 1.125rem/1.5 "Hubot Sans", system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+  main { position: relative; width: 100%; padding: clamp(1.25rem, 3vw, 3rem); color: #fff; mix-blend-mode: difference; }
+  h1 { font-size: clamp(1.8rem, 4.4vw, 4rem); font-weight: 900; font-stretch: 125%; line-height: 1.02; letter-spacing: -0.02em; text-wrap: balance; }
+  p { margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; font-weight: 700; }
+  a { color: inherit; text-underline-offset: 0.2em; }
+  a:focus-visible { outline: 3px solid; outline-offset: 4px; }
+</style>
 </head>
 <body>
-  <div class="error">
-    <div>ERROR: PAGE NOT FOUND</div>
-    <a class="return-link" href="/">&larr; RETURN TO THE SPACE</a>
-  </div>
+<canvas aria-hidden="true"></canvas>
+<main>
+  <h1>There’s nothing here, however far you zoom</h1>
+  <p><a href="/">XelXen</a> <a href="/sainaman/">Sainaman’s portfolio</a></p>
+</main>
+<script>
+  // A 404 with a 404 inside its zero, and so on down.
+  const c = document.querySelector("canvas"), x = c.getContext("2d"), calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const FOUR = [[0.42, 0], [0.74, 0], [0.74, 0.56], [0.88, 0.56], [0.88, 0.8], [0.74, 0.8], [0.74, 1], [0.44, 1], [0.44, 0.8], [0, 0.8], [0, 0.58]], EYE = [[0.44, 0.27], [0.44, 0.56], [0.25, 0.56]];
+  const HOLE = 0.42, WIDE = 2.84, Z = WIDE / (HOLE * 0.74); // how much smaller each one is than the last
+  const poly = (p, ox) => { p.forEach(([a, b], i) => (i ? x.lineTo(ox + a, b - 0.5) : x.moveTo(ox + a, b - 0.5))); x.closePath(); };
+  function draw(t) {
+    const d = Math.min(devicePixelRatio, 2), w = innerWidth, h = innerHeight;
+    if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); x.fillStyle = "#000";
+    const base = (Math.min(w * 0.86, h * 1.5) / WIDE) * d, f = calm.matches ? 0 : (t / 7000) % 1;
+    for (let k = -1; k < 4; k++) {
+      const s = base * Z ** (f - k); if (s < 0.4) break;
+      x.setTransform(s, 0, 0, s, c.width / 2, c.height / 2);
+      x.beginPath(); poly(FOUR, -1.42); poly(EYE, -1.42); poly(FOUR, 0.52); poly(EYE, 0.52);
+      x.roundRect(-0.47, -0.5, 0.94, 1, 0.3); x.roundRect(-HOLE / 2, -0.27, HOLE, 0.54, 0.12); x.fill("evenodd");
+    }
+    if (!calm.matches) requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw); addEventListener("resize", () => calm.matches && draw(0));
+</script>
 </body>
 </html>

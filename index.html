@@ -1,114 +1,223 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SAINAMAN VIG</title>
-  <meta name="color-scheme" content="dark light">
-  <script>
-    (function () {
-      var mq = window.matchMedia("(prefers-color-scheme: light)");
-      document.documentElement.dataset.theme = mq.matches ? "light" : "dark";
-    })();
-  </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link
-    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=IBM+Plex+Sans:wght@300;400;500&display=swap"
-    rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
-  <link rel="icon" type="image/png" href="favicon.png">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XelXen</title>
+<meta name="description" content="Sainaman Vig builds at every level of the stack. Zoom from the people who use it down to the wires, through a kernel and a programming language that run in the page.">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:title" content="XelXen">
+<meta property="og:description" content="Zoom from the people who use it down to the wires. The kernel and the language on the way are real, and they run in your browser.">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hubot+Sans:wdth,wght@75..125,300..900&family=Martian+Mono:wdth,wght@75..112.5,300..800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add("js")</script>
+<script type="module" src="zoom.js"></script>
 </head>
-
 <body>
-  <!-- Boot sequence -->
-  <div id="boot">
-    <div class="boot-line" id="bl0">THE SPACE <span class="val">v0.3.1</span> — SAINAMAN VIG</div>
-    <div class="boot-line" id="bl1">Initializing coordinate field... <span class="ok">OK</span></div>
-    <div class="boot-line" id="bl2">Loading node manifest... <span class="ok">OK</span></div>
-    <div class="boot-line" id="bl3">Constructing edge topology... <span class="ok">OK</span></div>
-    <div class="boot-line" id="bl4">Calibrating spatial renderer... <span class="ok">OK</span></div>
-    <div class="boot-bar-wrap">
-      <div class="boot-bar-fill" id="boot-bar"></div>
-    </div>
-    <div class="boot-line boot-foot" id="bl5">ORIGIN: (0.000, 0.000) — CLICK A NODE TO INSPECT</div>
-  </div>
 
-  <div id="tooltip"></div>
+<canvas id="field" aria-hidden="true"></canvas>
 
-  <div id="header">
-    <div class="logo">SAINAMAN VIG</div>
-    <div class="sep"></div>
-    <div class="tagline">THE SPACE</div>
-    <button type="button" id="simple-back" class="header-back-btn">THE SPACE</button>
-    <div id="coord-display">
-      x: <span id="cx">0.00</span> &nbsp; y: <span id="cy">0.00</span>
-    </div>
-    <button type="button" id="theme-toggle" aria-label="Switch to light theme" title="Switch to light theme">LIGHT</button>
-  </div>
+<header class="chrome">
+  <a class="chrome__home" href="#top">XelXen</a>
+  <nav class="chrome__nav" aria-label="Site">
+    <a href="#everything">Index</a>
+    <a href="/sainaman/">Meet Sainaman</a>
+  </nav>
+</header>
 
-  <div id="canvas-wrap">
-    <svg id="field" xmlns="http://www.w3.org/2000/svg"></svg>
-  </div>
+<nav class="depth" aria-label="Levels">
+  <ol>
+    <li><a href="#top"><span>Name</span></a></li>
+    <li><a href="#people"><span>People</span></a></li>
+    <li><a href="#apps"><span>Apps</span></a></li>
+    <li><a href="#models"><span>Models</span></a></li>
+    <li><a href="#language"><span>Language</span></a></li>
+    <li><a href="#kernel"><span>Kernel</span></a></li>
+    <li><a href="#firmware"><span>Firmware</span></a></li>
+    <li><a href="#metal"><span>Metal</span></a></li>
+    <li><a href="#everything"><span>Everything</span></a></li>
+  </ol>
+  <p class="depth__zoom" id="zoom" aria-hidden="true"></p>
+</nav>
 
-  <div id="legend">
-    <div class="leg-title">NODE CLASS</div>
-    <div class="leg-row" data-filter="identity">
-      <div class="leg-dot identity"></div> IDENTITY
-    </div>
-    <div class="leg-row" data-filter="research">
-      <div class="leg-dot research"></div> RESEARCH
-    </div>
-    <div class="leg-row" data-filter="experience">
-      <div class="leg-dot experience"></div> EXPERIENCE
-    </div>
-    <div class="leg-row" data-filter="project">
-      <div class="leg-dot project"></div> PROJECT
-    </div>
-    <div class="leg-row" data-filter="leadership">
-      <div class="leg-dot leadership"></div> LEADERSHIP
-    </div>
-  </div>
+<main id="stage">
 
-  <div id="panel">
-    <div id="panel-header">
-      <div class="panel-id" id="ph-id">NODE::0000</div>
-      <div class="panel-header-actions">
-        <button type="button" id="panel-simple" class="panel-action-btn" hidden>SIMPLE VIEW</button>
-        <button type="button" id="panel-close" aria-label="Close panel">✕</button>
+  <section class="level level--top white" id="top">
+    <h1 class="mark"><span class="sr">XelXen</span></h1>
+    <div class="top__foot">
+      <p class="top__say">I&rsquo;m Sainaman Vig. I build at every level of the stack, from apps people use down to the wires.</p>
+      <p class="top__how">Scroll to zoom in. The kernel and the language on the way down are real, and they run in this tab.</p>
+    </div>
+  </section>
+
+  <section class="level level--people black" id="people">
+    <div class="say" id="people-say">
+      <h2>People</h2>
+      <p><a href="https://github.com/XelXen/GiveawayBot">GiveawayBot</a> runs giveaways on Telegram for more than ten communities, popMODS and DroidDen among them. Between them they have over 100,000 members. This is 100,000 dots.</p>
+      <p class="row"><button type="button" class="btn" id="draw">Draw a winner</button> <output id="draw-out" class="tally">100,000 entered</output></p>
+      <p class="minor">Also for crowds: <a href="https://github.com/PSCIndex">PSCIndex</a>, a searchable index of Penn State&rsquo;s student communities; <a href="https://github.com/XelXen/TG-Chan">TG-Chan</a>, an anonymous board on Telegram; and <a href="https://github.com/XelXen/CommonUsers">CommonUsers</a>, which finds who your groups have in common.</p>
+    </div>
+  </section>
+
+  <section class="level level--apps white" id="apps">
+    <div class="say">
+      <h2>Apps</h2>
+      <p><a href="https://github.com/XelXen/Adle">Adle</a> is a desktop app that teaches a subject in the order its ideas depend on each other. This is its built-in sample course. Mark what you already know.</p>
+      <p class="next" id="next" aria-live="polite"></p>
+      <ul class="also">
+        <li><a href="https://xelxen.github.io/foci/">foci</a> A focus companion for Windows, in Rust. The edge of the screen glows when you drift. It never blocks anything.</li>
+        <li><a href="https://github.com/GDG-PSU/members">MemberPass</a> Member platform for GDG@PSU: NFC cards, QR IDs, event points, and organizer tools behind two-factor and an audit log.</li>
+        <li><a href="https://github.com/WOMM-PSU/doro">Doro</a> Campus task marketplace from HackPSU. An LLM suggests the details of a task and a rule parser checks them.</li>
+      </ul>
+    </div>
+    <div class="fig fig--graph" id="graph"></div>
+  </section>
+
+  <section class="level level--models black" id="models">
+    <div class="fig fig--votes" id="votes"></div>
+    <div class="models__text">
+      <div class="say">
+        <h2>Models</h2>
+        <p><a href="https://github.com/XelXen/BlipCode">BlipCode</a> gets better answers out of a language model without touching its weights. One of its strategies is self-consistency: ask several times in parallel, then take a vote. The model above is simulated, and it is only right some of the time.</p>
+      </div>
+      <div class="dials">
+        <label>Right, per sample <output id="p-out">55%</output><input type="range" id="p" min="10" max="95" step="5" value="55"></label>
+        <label>Samples <output id="n-out">9</output><input type="range" id="n" min="1" max="31" step="2" value="9"></label>
+        <p id="vote-out" class="tally" aria-live="polite"></p>
+        <button type="button" class="btn" id="again">Ask again</button>
+      </div>
+      <div class="side">
+        <p>Set it to 25% and voting makes things worse. The source says so: <q>Majority agreement is a selection heuristic, not a correctness proof.</q></p>
+        <p>At Penn State&rsquo;s Human Language Technologies Lab, one other student and I are testing whether naming a student&rsquo;s university changes how Gemini, ChatGPT, and Claude explain things to them. Advised by Dr. Shomir Wilson.</p>
       </div>
     </div>
-    <div id="panel-body"></div>
-  </div>
+  </section>
 
-  <div id="simple-view">
-    <main id="simple-main" class="sv-main">
-      <div class="sv-inner" id="simple-inner"></div>
-    </main>
-  </div>
+  <section class="level level--language white" id="language">
+    <div class="say">
+      <h2>Language</h2>
+      <p><a href="https://github.com/XelXen/crisp">Crisp</a> is a small language I wrote in Go with only the standard library: lexer, Pratt parser, tree-walking evaluator. This is the real interpreter, compiled to WebAssembly. Edit the program.</p>
+    </div>
+    <div class="crisp">
+      <div class="crisp__tabs" role="group" aria-label="Example programs">
+        <button type="button" data-ex="fib" aria-pressed="true">fib</button>
+        <button type="button" data-ex="closure" aria-pressed="false">closure</button>
+        <button type="button" data-ex="primes" aria-pressed="false">primes</button>
+        <button type="button" data-ex="precedence" aria-pressed="false">precedence</button>
+      </div>
+      <label class="sr" for="code">Crisp program</label>
+      <textarea id="code" class="crisp__code" spellcheck="false" autocapitalize="off" autocomplete="off" rows="6"></textarea>
+      <div class="crisp__tokens" id="tokens" aria-label="Tokens"></div>
+      <div class="crisp__out"><pre id="crisp-out" aria-live="polite">Loads the interpreter (0.9 MB) when you arrive.</pre><span class="crisp__prompt">&gt;&gt; <i id="caret"></i></span></div>
+    </div>
+    <div class="fig fig--tree" id="tree" role="img" aria-label="Syntax tree of the program"></div>
+  </section>
 
-  <div id="statusbar">
-    <div class="status-item">
-      <span class="label">NODES</span>
-      <span class="val" id="s-nodes">—</span>
+  <section class="level level--kernel black" id="kernel">
+    <div class="say">
+      <h2>Kernel</h2>
+      <p><a href="https://github.com/XelXen/BlackBoldOS">BlackBoldOS</a> is a freestanding x86-64 kernel in Rust. This tab is running its actual ELF, all 20 KB, on an <a href="run/x86.js">emulator</a> written for this page. I checked it against QEMU: same input, same serial output, byte for byte.</p>
     </div>
-    <div class="status-item">
-      <span class="label">EDGES</span>
-      <span class="val" id="s-edges">—</span>
+    <div class="term" id="term">
+      <pre id="serial" aria-live="polite"></pre>
+      <label class="sr" for="tty">Type into the kernel&rsquo;s shell</label>
+      <input id="tty" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
     </div>
-    <div class="status-item">
-      <span class="label">ZOOM</span>
-      <span class="val" id="s-zoom">1.00×</span>
+    <div class="cpu">
+      <div class="cpu__keys">
+        <button type="button" class="key" data-type="help">help</button>
+        <button type="button" class="key" data-type="mem">mem</button>
+        <button type="button" class="key" data-type="about">about</button>
+        <button type="button" class="key" data-fault="0">Divide by zero</button>
+        <button type="button" class="key" data-fault="14">Page fault</button>
+        <button type="button" class="key" data-reset>Reboot</button>
+      </div>
+      <dl class="regs" id="regs"></dl>
+      <p class="memcap">The 512 MB it was given, as the bootloader reported it. White is usable.</p>
+      <div class="fig fig--mem" id="mem"></div>
     </div>
-    <div class="status-item">
-      <span class="label">VERSION</span>
-      <span class="val">0.3.1</span>
-    </div>
-    <div id="hint">SCROLL to zoom · DRAG canvas to pan · CLICK nodes to inspect</div>
-  </div>
+  </section>
 
-  <script src="nodes.js"></script>
-  <script src="script.js"></script>
+  <section class="level level--firmware white" id="firmware">
+    <div class="say">
+      <h2>Firmware</h2>
+      <p>I built a custom recovery for the Redmi Note 6 Pro, then joined the <a href="https://github.com/OrangeFoxRecovery">OrangeFox Recovery</a> team as a maintainer. I kept several custom ROMs going on XDA as XelXen, and contributed code to <a href="https://github.com/BlissOS">BlissOS</a>.</p>
+      <p><a href="https://github.com/BootAnimix">BootAnimix</a> is my toolkit for Android boot animations. Android reads a text file to play one. Change it and watch the phone.</p>
+    </div>
+    <div class="desc">
+      <label for="desc">desc.txt</label>
+      <textarea id="desc" spellcheck="false" autocapitalize="off" autocomplete="off" rows="3">1080 2160 30
+p 1 0 part0
+p 0 0 part1</textarea>
+      <p id="desc-out" class="tally" aria-live="polite"></p>
+      <p class="minor">Width, height, frames per second. Then one line per part: how many times to play it (0 is forever), frames to pause, folder.</p>
+    </div>
+    <div class="fig fig--phone" id="phone" role="img" aria-label="A phone playing the boot animation that desc.txt describes"></div>
+  </section>
+
+  <section class="level level--metal black" id="metal">
+    <div class="fig fig--board" id="board"></div>
+    <div class="metal__text">
+      <div class="say">
+        <h2>Metal</h2>
+        <p>MemberPass checks people in with an ESP32 and a PN532 NFC reader that talk to the browser over Web Serial or Bluetooth. Drag the card onto the reader.</p>
+        <p class="row"><button type="button" class="btn" id="tap">Tap the card</button> <output id="tap-out" class="tally">No card</output></p>
+      </div>
+      <div class="side">
+        <p>An NFC tag can be copied, so a tap only asks. An organizer has to confirm every check-in.</p>
+        <p>Before that: <a href="https://youtu.be/z4G7J2_44ro">GyroHand</a>, a glove that works as a motion controller, built on an Arduino Nano. It took second prize at the state-level I.B. Science Conclave. And combat robots with Penn State&rsquo;s RoboX Club.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="level level--end white" id="everything">
+    <div class="say">
+      <h2>Everything</h2>
+      <p>That was the bottom. Here is the rest, and how to reach me.</p>
+      <ul class="reach">
+        <li><a href="mailto:sainaman@psu.edu">sainaman@psu.edu</a></li>
+        <li><a href="https://github.com/XelXen">github.com/XelXen</a></li>
+        <li><a href="https://www.linkedin.com/in/sainaman-vig-1b94a0373/">LinkedIn</a></li>
+        <li><a href="https://t.me/xelxen">Telegram</a></li>
+        <li><a href="https://instagram.com/sainamanvig">Instagram</a></li>
+        <li><a href="/sainaman/">The personal site</a></li>
+      </ul>
+    </div>
+    <div class="all">
+      <table>
+        <caption class="sr">Everything, by level</caption>
+        <tbody>
+          <tr><th scope="row"><a href="https://github.com/XelXen/BlipCode">BlipCode</a></th><td>Inference-time strategies for language models. Library and CLI, 49 tests.</td><td>Rust, tokio</td></tr>
+          <tr><th scope="row"><a href="https://github.com/XelXen/Adle">Adle</a></th><td>Local-first adaptive learning app. Alpha, with installers for three systems.</td><td>TypeScript, Electron, Python</td></tr>
+          <tr><th scope="row"><a href="https://xelxen.github.io/foci/">foci</a></th><td>Focus companion for Windows.</td><td>Rust</td></tr>
+          <tr><th scope="row"><a href="https://github.com/GDG-PSU/members">MemberPass</a></th><td>Member platform and NFC check-in kiosk for GDG@PSU.</td><td>TypeScript, Next.js, C++</td></tr>
+          <tr><th scope="row"><a href="https://github.com/XelXen/crisp">Crisp</a></th><td>Interpreted language with closures and a REPL.</td><td>Go</td></tr>
+          <tr><th scope="row"><a href="https://github.com/XelXen/BlackBoldOS">BlackBoldOS</a></th><td>x86-64 kernel that boots through UEFI.</td><td>Rust</td></tr>
+          <tr><th scope="row"><a href="https://github.com/XelXen/GiveawayBot">GiveawayBot</a></th><td>Telegram giveaways for 100,000+ members.</td><td>Python</td></tr>
+          <tr><th scope="row"><a href="https://github.com/WOMM-PSU/doro">Doro</a></th><td>Campus task marketplace. HackPSU team project.</td><td>TypeScript, Next.js</td></tr>
+          <tr><th scope="row">Photo pipeline</th><td>Compression and automatic culling for my family&rsquo;s studio, in resumable stages over a shared SQLite job store.</td><td>Rust, Python, ONNX</td></tr>
+          <tr><th scope="row"><a href="https://zenodo.org/records/15355799">Segment Space</a></th><td>Preprint: line segments as n&times;2 matrices that keep their position.</td><td>Mathematics</td></tr>
+          <tr><th scope="row"><a href="https://github.com/libre-tube/LibreTube">LibreTube</a></th><td>Designed the default app icon, README, and banners. 13k+ stars.</td><td>Design</td></tr>
+          <tr><th scope="row"><a href="https://github.com/OrangeFoxRecovery">OrangeFox</a></th><td>Former maintainer of the custom recovery.</td><td>Android</td></tr>
+          <tr><th scope="row"><a href="https://github.com/BlissOS">BlissOS</a></th><td>Code contributions to the Android-x86 project.</td><td>Android</td></tr>
+          <tr><th scope="row"><a href="https://github.com/BootAnimix">BootAnimix</a></th><td>Android boot animation toolkit. 25 stars.</td><td>Python, Shell</td></tr>
+          <tr><th scope="row"><a href="https://github.com/PSCIndex">PSCIndex</a></th><td>Index of Penn State student communities.</td><td>Web</td></tr>
+          <tr><th scope="row"><a href="https://github.com/XelXen/TG-Chan">TG-Chan</a></th><td>Anonymous message board on Telegram.</td><td>Python</td></tr>
+          <tr><th scope="row"><a href="https://github.com/XelXen/CommonUsers">CommonUsers</a></th><td>Finds the users that Telegram groups share.</td><td>Python</td></tr>
+          <tr><th scope="row"><a href="https://github.com/XelXen/BinaryPhoto">BinaryPhoto</a></th><td>Turns any file into an image, and back.</td><td>Python</td></tr>
+          <tr><th scope="row"><a href="https://github.com/Recignize/app">Recignize</a></th><td>Designed the interface.</td><td>UI/UX</td></tr>
+          <tr><th scope="row">SuperImage</th><td>Contributed to the app&rsquo;s CI/CD.</td><td>CI/CD</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="fig fig--loop" id="loop" aria-hidden="true"></div>
+    <p class="loopnote">Keep going and you come out at the top.</p>
+  </section>
+
+</main>
 </body>
-
 </html>

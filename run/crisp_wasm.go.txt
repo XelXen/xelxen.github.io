@@ -1,0 +1,140 @@
+//go:build js && wasm
+
+// Browser entry point for Crisp. Every other file in this package is the
+// unmodified interpreter from github.com/XelXen/crisp.
+package main
+
+import (
+	"encoding/json"
+	"syscall/js"
+)
+
+const version = "0.1.0"
+
+type m = map[string]any
+
+func tree(n any) m {
+	kids := func(xs ...any) []m {
+		out := []m{}
+		for _, x := range xs {
+			if x != nil {
+				out = append(out, tree(x))
+			}
+		}
+		return out
+	}
+	block := func(b *BlockStmt) []m {
+		out := []m{}
+		if b != nil {
+			for _, s := range b.Statements {
+				out = append(out, tree(s))
+			}
+		}
+		return out
+	}
+	switch v := n.(type) {
+	case *LetStatement:
+		return m{"k": "let", "t": v.Name, "c": kids(v.Value)}
+	case *AssignStatement:
+		return m{"k": "assign", "t": v.Name, "c": kids(v.Value)}
+	case *ExprStatement:
+		return tree(v.Expr)
+	case *Ident:
+		return m{"k": "name", "t": v.Name}
+	case *NumberLit:
+		return m{"k": "num", "t": v.String()}
+	case *StringLit:
+		return m{"k": "str", "t": v.String()}
+	case *BoolLit:
+		return m{"k": "bool", "t": v.String()}
+	case *NilLit:
+		return m{"k": "nil", "t": "nil"}
+	case *BlockStmt:
+		return m{"k": "block", "t": "{ }", "c": block(v)}
+	case *WhileStmt:
+		return m{"k": "while", "t": "while", "c": append(kids(v.Cond), m{"k": "block", "t": "{ }", "c": block(v.Body)})}
+	case *IfExpr:
+		c := append(kids(v.Cond), m{"k": "block", "t": "{ }", "c": block(v.Conseq)})
+		if v.Altern != nil {
+			c = append(c, m{"k": "block", "t": "else", "c": block(v.Altern)})
+		}
+		return m{"k": "if", "t": "if", "c": c}
+	case *FnLit:
+		p := ""
+		for i, s := range v.Params {
+			if i > 0 {
+				p += ", "
+			}
+			p += s
+		}
+		return m{"k": "fn", "t": "fn(" + p + ")", "c": block(v.Body)}
+	case *BreakStmt:
+		return m{"k": "break", "t": "break"}
+	case *ContinueStmt:
+		return m{"k": "continue", "t": "continue"}
+	case *ReturnStmt:
+		return m{"k": "return", "t": "return", "c": kids(v.Value)}
+	case *CallExpr:
+		c := []any{v.Fn}
+		for _, a := range v.Args {
+			c = append(c, a)
+		}
+		return m{"k": "call", "t": "call", "c": kids(c...)}
+	case *PrefixExpr:
+		return m{"k": "op", "t": v.Op, "c": kids(v.Right)}
+	case *InfixExpr:
+		return m{"k": "op", "t": v.Op, "c": kids(v.Left, v.Right)}
+	}
+	return m{"k": "?", "t": "?"}
+}
+
+// parse returns tokens (with end offsets) and the syntax tree.
+func parse(_ js.Value, a []js.Value) any {
+	src := a[0].String()
+	toks := []m{}
+	l := NewLexer(src)
+	for i := 0; i < 4000; i++ {
+		t := l.NextToken()
+		if t.Type == EOF {
+			break
+		}
+		toks = append(toks, m{"t": string(t.Type), "s": t.Literal, "e": l.position, "l": t.Line})
+	}
+	p := NewParser(NewLexer(src))
+	prog := p.ParseProgram()
+	out := m{"tokens": toks, "errors": p.Errors(), "ast": []m{}}
+	if len(p.Errors()) == 0 {
+		c := []m{}
+		for _, s := range prog.Statements {
+			c = append(c, tree(s))
+		}
+		out["ast"] = c
+	}
+	b, err := json.Marshal(out)
+	if err != nil {
+		return `{"errors":["` + err.Error() + `"]}`
+	}
+	return string(b)
+}
+
+func run(_ js.Value, a []js.Value) any {
+	p := NewParser(NewLexer(a[0].String()))
+	prog := p.ParseProgram()
+	if len(p.Errors()) > 0 {
+		return "parse error"
+	}
+	out := Eval(prog, defaultEnv())
+	if e, ok := out.(*Error); ok {
+		return e.Inspect()
+	}
+	if _, ok := out.(*Nil); ok || out == nil {
+		return ""
+	}
+	return "= " + out.Inspect()
+}
+
+func main() {
+	js.Global().Set("crispParse", js.FuncOf(parse))
+	js.Global().Set("crispRun", js.FuncOf(run))
+	select {}
+}

@@ -13,10 +13,10 @@ To run it locally, serve the folder over HTTP. ES modules and WebAssembly don't 
 npx serve .
 ```
 
-Browsers can keep an old copy of a file for ten minutes after an update, and the new page with old styles looks broken. So the main site loads all of its files with a number, like `style.css?v=4`. When you change one of them, raise the number everywhere:
+Browsers can keep an old copy of a file for ten minutes after an update, and the new page with old styles looks broken. So the main site loads all of its files with a number, like `style.css?v=5`. When you change one of them, raise the number everywhere:
 
 ```sh
-sed -i 's/?v=4/?v=5/g' index.html zoom.js levels.js run/*.js
+sed -i 's/?v=5/?v=6/g' index.html zoom.js levels.js run/*.js
 ```
 
 ## Main site

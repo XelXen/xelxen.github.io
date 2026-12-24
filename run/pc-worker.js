@@ -18,7 +18,7 @@
 //   {state, written}       numbers for the curious, and the pages of memory that were written to, a bit for each
 //   {fail}                 it won't work here
 
-import { Machine } from "./pc.js?v=4";
+import { Machine } from "./pc.js?v=5";
 
 // The machine has a screen that is large enough for every display, and the terminal on it is as large as the page wants.
 // That's how it can change while everything runs. With 2400 pixels the kernel would take larger letters.
@@ -67,7 +67,7 @@ function sent(bytes) {
 async function start({ run }) {
   first = run; broken = false;
   if (!machine) {
-    const [kernel, disk] = await Promise.all([load("blackboldos.elf.gz?v=4"), load("disk.img.gz?v=4")]);
+    const [kernel, disk] = await Promise.all([load("blackboldos.elf.gz?v=5"), load("disk.img.gz?v=5")]);
     machine = new Machine({ kernel, disk, width: SCREEN[0], height: SCREEN[1], sent,
       now: () => performance.now(), date: () => Date.now() / 1000, random: () => crypto.getRandomValues(new Int32Array(1))[0] });
   } else machine.start();

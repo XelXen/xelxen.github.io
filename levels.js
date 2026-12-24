@@ -1,5 +1,5 @@
 // The nine levels. Each one says what it draws and which solid shape you fall into.
-import { Console } from "./run/console.js?v=4";
+import { Console } from "./run/console.js?v=5";
 
 const TAU = Math.PI * 2;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -401,7 +401,7 @@ const language = {
     const start = () => {
       st.w?.terminate(); clearTimeout(timer);
       ready = busy = false;
-      st.w = new Worker("run/crisp-worker.js?v=4");
+      st.w = new Worker("run/crisp-worker.js?v=5");
       st.w.onerror = () => say("The interpreter didn’t load.");
       st.w.onmessage = ({ data }) => {
         if (data.fail) { say("The interpreter didn’t load. " + data.fail); return; }

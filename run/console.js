@@ -49,7 +49,7 @@ export class Console {
    */
   start(run, fills) {
     if (!this.worker) {
-      try { this.worker = new Worker(new URL("pc-worker.js?v=4", import.meta.url), { type: "module" }); } catch (e) { this.failed(e.message); return; }
+      try { this.worker = new Worker(new URL("pc-worker.js?v=5", import.meta.url), { type: "module" }); } catch (e) { this.failed(e.message); return; }
       this.worker.onerror = (e) => this.failed(e.message ?? "");
       this.worker.onmessage = ({ data }) => this.answer(data);
     }

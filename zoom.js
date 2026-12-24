@@ -5,7 +5,7 @@
 // that shape until it covers the screen, and by then it *is* the next level.
 // Graphics are redrawn on one canvas at every zoom, so they never blur.
 
-import { levels } from "./levels.js?v=3";
+import { levels } from "./levels.js?v=4";
 
 const $ = (s) => document.querySelector(s);
 const canvas = $("#field"), ctx = canvas.getContext("2d");

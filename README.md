@@ -13,10 +13,10 @@ To run it locally, serve the folder over HTTP. ES modules and WebAssembly don't 
 npx serve .
 ```
 
-Browsers can keep an old copy of a file for ten minutes after an update, and the new page with old styles looks broken. So the main site loads all of its files with a number, like `style.css?v=3`. When you change one of them, raise the number everywhere:
+Browsers can keep an old copy of a file for ten minutes after an update, and the new page with old styles looks broken. So the main site loads all of its files with a number, like `style.css?v=4`. When you change one of them, raise the number everywhere:
 
 ```sh
-sed -i 's/?v=3/?v=4/g' index.html zoom.js levels.js run/*.js
+sed -i 's/?v=4/?v=5/g' index.html zoom.js levels.js run/*.js
 ```
 
 ## Main site
@@ -52,7 +52,7 @@ gzip -9nc crisp.wasm > $SITE/run/crisp.wasm.gz
 
 ### Update BlackBoldOS
 
-In a copy of the [BlackBoldOS source](https://github.com/XelXen/BlackBoldOS), newer than v0.2: full screen needs a system that takes a new size while it runs. `DISK` is the path to its disk tool, `target/<your rust host>/release/disk`:
+In a copy of the [BlackBoldOS source](https://github.com/XelXen/BlackBoldOS), newer than v0.2: full screen needs a system that takes a new size while it runs, and the "Zoom in" button needs `dive`. `DISK` is the path to its disk tool, `target/<your rust host>/release/disk`:
 
 ```sh
 # or the names of folders on your computer end up in its error messages

@@ -163,6 +163,7 @@ input[type="range"]::-moz-range-thumb { width: 0.85rem; height: 1.6rem; backgrou
 .term { position: relative; min-width: 0; height: clamp(19rem, 60vh, 34rem); }
 .term__box { position: absolute; inset: 0; display: flex; flex-direction: column; width: auto; height: auto; margin: 0; padding: 0; border: 2px solid var(--fg); background: #08080c; color: inherit; overflow: visible; }
 .term__room { position: relative; flex: 1; min-height: 0; cursor: text; }
+.takes-clicks { cursor: pointer; }
 .term__box:focus-within { outline: 3px solid var(--fg); outline-offset: 3px; }
 /* these two are written on the border */
 .term__grow, .term__box:focus-within::after { position: absolute; font: 500 0.6875rem/1 var(--mono); font-stretch: 75%; }

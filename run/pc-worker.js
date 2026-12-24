@@ -5,19 +5,20 @@
 //   {start, run}           switch it on. pressed while it runs, this is pulling the plug: only the disk survives
 //   {run, clean}           a command for the shell. whatever else is running has to go. clean: and what's on the screen, too
 //   {text}                 somebody types
+//   {click}                somebody clicked on this letter, [column, row]. the first ones are 1
 //   {scroll, ends}         somebody turns the wheel. up by so many rows of pixels, or down if it's less than nothing. ends: that was all
 //   {crash}                an error that no kernel survives
 //   {live}                 is anybody looking? if not, it stands still
 //   {back}                 the memory of a picture, for the next one
 // What it answers:
 //   {from, rows, pixels}   these rows of the screen are new. width and height are all of it
-//   {above, below, program} is there more above and below what one sees? and does a program have the whole screen?
+//   {above, below, program, mouse} is there more above and below what one sees? does a program have the whole screen, and does it want clicks?
 //   {rest}                 how far down it still has to go so that no line is cut in half
 //   {text}                 what came out of the serial line
 //   {state, written}       numbers for the curious, and the pages of memory that were written to, a bit for each
 //   {fail}                 it won't work here
 
-import { Machine } from "./pc.js?v=3";
+import { Machine } from "./pc.js?v=4";
 
 // The machine has a screen that is large enough for every display, and the terminal on it is as large as the page wants.
 // That's how it can change while everything runs. With 2400 pixels the kernel would take larger letters.
@@ -29,6 +30,7 @@ let machine, live = true, broken = false;
 let prompt = false; // did the shell ask for a command since it was switched on?
 let folder = "/home";
 let program = false; // does one have the whole screen, like the editor?
+let mouse = false; // does it want to know where somebody clicks?
 let tail = ""; // the end of what it said
 let queue = []; // to be typed one after the other: letters, or numbers for a pause in milliseconds
 let next = 0; // when
@@ -50,10 +52,12 @@ function sent(bytes) {
   const last = (s) => (tail.slice(1 - s.length) + text).lastIndexOf(s);
   const opens = last("\x1b[?1049h"), closes = last("\x1b[?1049l");
   if (opens !== closes) { program = opens > closes; turned = went = way = 0; above = below = true; }
+  const wants = last("\x1b[?1000h"), enough = last("\x1b[?1000l");
+  if (wants !== enough) mouse = wants > enough;
   if (last(QUESTION) >= 0) { type(`\x1b[${rows};${columns}R`); wake(); }
   tail = (tail + text).slice(-300);
   const asks = PROMPT.exec(tail);
-  if (asks) { prompt = true; folder = asks[1]; }
+  if (asks) { prompt = true; mouse = false; folder = asks[1]; } // whatever it was, it's gone
   const now = performance.now();
   if (now - spoke > 300) began = now;
   spoke = now; end();
@@ -63,11 +67,11 @@ function sent(bytes) {
 async function start({ run }) {
   first = run; broken = false;
   if (!machine) {
-    const [kernel, disk] = await Promise.all([load("blackboldos.elf.gz?v=3"), load("disk.img.gz?v=3")]);
+    const [kernel, disk] = await Promise.all([load("blackboldos.elf.gz?v=4"), load("disk.img.gz?v=4")]);
     machine = new Machine({ kernel, disk, width: SCREEN[0], height: SCREEN[1], sent,
       now: () => performance.now(), date: () => Date.now() / 1000, random: () => crypto.getRandomValues(new Int32Array(1))[0] });
   } else machine.start();
-  prompt = program = false; folder = "/home"; tail = ""; queue = [];
+  prompt = program = mouse = false; folder = "/home"; tail = ""; queue = [];
   up = pressed = blind = turned = went = way = 0; whole = true; end();
   if (first) order(first);
 }
@@ -108,6 +112,7 @@ function step() {
   let rest;
   try { do rest = machine.run(now + 8); while (look(rest > 0) && performance.now() < now + 8); } catch (e) { broken = true; postMessage({ fail: e.message }); throw e; }
   const waits = show();
+  if (rest === Infinity) mouse = false; // off, or stopped for good. nobody is there who could want something
   report(); tell(rest === Infinity);
   if (settles && !pressed) {
     settles = false;
@@ -257,8 +262,8 @@ let told = "";
 function report() {
   // something that draws all the time always brings it back here
   const busy = spoke - began > 1000 && performance.now() - spoke < 300;
-  const more = program ? [above, below] : [!busy && top - goal > 0.5, goal > 0.5], now = `${more} ${program}`;
-  if (now !== told) { told = now; postMessage({ above: more[0], below: more[1], program }); }
+  const more = program ? [above, below] : [!busy && top - goal > 0.5, goal > 0.5], now = `${more} ${program} ${mouse}`;
+  if (now !== told) { told = now; postMessage({ above: more[0], below: more[1], program, mouse }); }
 }
 
 // ---------- what goes on inside ----------
@@ -300,8 +305,10 @@ onmessage = ({ data }) => {
     const before = queue.filter((k) => typeof k === "string").join(""); queue = [];
     turned = went = 0; end(); type(before + data.text);
   }
+  // the way terminals say it (mode 1006): the button goes down, and up again
+  if (data.click && mouse) for (const way of "Mm") type(`\x1b[<0;${data.click.join(";")}${way}`);
   if (data.scroll) {
-    if (program) turned += data.scroll / LETTER[1];
+    if (program) turned += mouse ? 0 : data.scroll / LETTER[1]; // what wants clicks has no lines to scroll
     else if (performance.now() - spoke > 200) goal = Math.max(0, goal + data.scroll); // not while something is being written
   }
   if ("ends" in data) settles = data.ends && !program;

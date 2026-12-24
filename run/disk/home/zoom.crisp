@@ -1,9 +1,11 @@
 // a dive into the mandelbrot set, as large as the screen
 //   zoom.crisp       all of it
 //   zoom.crisp 1     closer. every step is 4 times deeper, up to 20
+//   dive             where you want, and as deep as you like
 
 let step = 0;
 if (len(args()) > 0) { step = num(args()[0]); }
+if (step > 20) { print("numbers here have 53 bits, and that's too few for more than 20 steps. 'dive' goes on"); exit(1); }
 
 // all numbers in a text
 fn numbers(text) {

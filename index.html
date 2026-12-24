@@ -13,9 +13,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hubot+Sans:wdth,wght@75..125,300..900&family=Martian+Mono:wdth,wght@75..112.5,300..800&display=swap">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <script>document.documentElement.classList.add("js")</script>
-<script type="module" src="zoom.js?v=3"></script>
+<script type="module" src="zoom.js?v=4"></script>
 </head>
 <body>
 
@@ -128,7 +128,7 @@
       <div class="term__box" id="term-box">
         <div class="term__room" id="term-room">
           <canvas id="screen" width="0" height="0" role="img" aria-label="The screen of BlackBoldOS"></canvas>
-          <p class="term__note" id="term-note">Loads the system and its disk (1.4 MB) when you arrive.</p>
+          <p class="term__note" id="term-note">Loads the system and its disk (1.5 MB) when you arrive.</p>
           <label class="sr" for="tty">Type into BlackBoldOS. Press escape twice to leave.</label>
           <textarea id="tty" rows="1" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
         </div>
@@ -152,7 +152,7 @@
         <button type="button" class="key" data-leave aria-label="Leave full screen">leave</button>
       </div>
       <div class="cpu__keys" role="group" aria-label="Things to run">
-        <button type="button" class="key" data-run="zoom.crisp #" data-fills>Zoom in</button>
+        <button type="button" class="key" data-run="dive" data-again="Escape z Enter">Zoom in</button>
         <button type="button" class="key" data-run="life.crisp">Game of life</button>
         <button type="button" class="key" data-run="edit zoom.crisp">Editor</button>
         <button type="button" class="key" data-run="examples/tour.sh">Shell tour</button>

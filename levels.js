@@ -1,5 +1,5 @@
 // The nine levels. Each one says what it draws and which solid shape you fall into.
-import { Console } from "./run/console.js?v=3";
+import { Console } from "./run/console.js?v=4";
 
 const TAU = Math.PI * 2;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -401,7 +401,7 @@ const language = {
     const start = () => {
       st.w?.terminate(); clearTimeout(timer);
       ready = busy = false;
-      st.w = new Worker("run/crisp-worker.js?v=3");
+      st.w = new Worker("run/crisp-worker.js?v=4");
       st.w.onerror = () => say("The interpreter didn’t load.");
       st.w.onmessage = ({ data }) => {
         if (data.fail) { say("The interpreter didn’t load. " + data.fail); return; }
@@ -512,6 +512,7 @@ const kernel = {
   id: "kernel", ground: "#000",
   setup(el, st, env) {
     const q = (s) => el.querySelector(s), note = q("#term-note"), plug = q("[data-reset]"), keys = q(".cpu__keys--touch"), touch = matchMedia("(pointer: coarse)"), values = {};
+    const other = q('[data-key="F5"]');
     q("#regs").append(...["rip", "cr3", "rsp", "ring", "rax", "interrupts", "instructions", "per second", "translated", "state"].map((n) => {
       const d = document.createElement("div"), t = document.createElement("dt"), v = values[n] = document.createElement("dd");
       t.textContent = n; v.textContent = "–"; d.append(t, v); return d;
@@ -534,17 +535,18 @@ const kernel = {
       },
       failed(why) { el.classList.add("is-off"); note.textContent = `It doesn’t run in this browser. ${why}`; },
       grown(large) { if (large) q("#term-box").append(keys); else q(".cpu").prepend(keys); }, // they come along
+      clicks(on) { other.dataset.key = other.textContent = on ? "z" : "F5"; }, // one is for the zoom, the other one for the editor
     });
     st.first = () => { note.textContent = "Loading the system and its disk."; st.pc.start("zoom.crisp", true); };
-    let deeper = 0;
     const click = (s, f) => el.querySelectorAll(s).forEach((b) => b.addEventListener("click", (e) => {
       if (!st.pc.worker) return;
       st.pc.used = true;
       f(b); if (e.detail && !touch.matches) st.pc.focus(); // with a mouse one wants to type next
     }));
-    click("[data-run]", (b) => st.pc.run(b.dataset.run.replace("#", () => (deeper = (deeper % 20) + 1)), "fills" in b.dataset));
+    // while something runs that wants clicks, the button that started it goes on there
+    click("[data-run]", (b) => (b.dataset.again && st.pc.mouse ? st.pc.press(b.dataset.again) : st.pc.run(b.dataset.run)));
     click("[data-crash]", () => st.pc.send({ crash: true }));
-    click("[data-reset]", () => { deeper = 0; st.pc.start(); });
+    click("[data-reset]", () => st.pc.start());
     click("[data-key]", (b) => st.pc.press(b.dataset.key));
     // the keyboard of a phone should stay open while one uses these
     for (const ev of ["pointerdown", "mousedown"]) keys.addEventListener(ev, (e) => e.preventDefault());

@@ -4,8 +4,8 @@
 // are decoded, translated to WebAssembly and handed to the browser, which compiles them for whatever
 // processor you have. From then on that code runs at a good part of full speed.
 //
-// It knows what BlackBoldOS needs: 64-bit mode, programs in ring 3, paging, interrupts, and the few floating
-// point instructions that Crisp uses. Everything else is an invalid instruction.
+// It knows what BlackBoldOS needs: 64-bit mode, programs in ring 3, paging, interrupts, and floating point with
+// 64-bit numbers, one or two at once. Everything else is an invalid instruction.
 
 // ---------- flags ----------
 
@@ -53,7 +53,7 @@ function signed(v) {
     out[n++] = b | 128;
   }
 }
-const I32 = 0x7f, I64 = 0x7e, VOID = 0x40;
+const I32 = 0x7f, I64 = 0x7e, F64 = 0x7c, V128 = 0x7b, VOID = 0x40;
 const BLOCK = 0x02, LOOP = 0x03, IFF = 0x04, ELSE = 0x05, END = 0x0b, BR = 0x0c, BR_IF = 0x0d, BR_TABLE = 0x0e, RETURN = 0x0f, SELECT = 0x1b;
 // on 32 bits
 const EQZ = 0x45, NE = 0x47, LT = 0x48, LTU = 0x49, GTU = 0x4b, ADD = 0x6a, SUB = 0x6b, AND = 0x71, OR = 0x72, XOR = 0x73, SHL = 0x74, SHR = 0x76;
@@ -73,6 +73,12 @@ const load8 = (at) => { c4(0); w(0x29, 3); unsigned(at); };
 const load4 = (at) => { c4(0); w(0x28, 2); unsigned(at); };
 const save8 = (at, push) => { c4(0); push(); w(0x37, 3); unsigned(at); };
 const save4 = (at, push) => { c4(0); push(); w(0x36, 2); unsigned(at); };
+// on 128 bits, or on the two numbers in them
+const simd = (op, ...more) => { out[n++] = 0xfd; unsigned(op); w(...more); };
+const LOAD16 = 0x00, STORE16 = 0x0b, LOAD_LOWER = 0x5d, LOAD_HALF = 0x57, STORE_HALF = 0x5b, ZEROS = 0x0c, SHUFFLE = 0x0d, SPLAT8 = 0x12, HALF = 0x1d, PUT_HALF = 0x1e, NUMBER = 0x21, PUT_NUMBER = 0x22;
+const AND16 = 0x4e, ANDNOT16 = 0x4f, OR16 = 0x50, XOR16 = 0x51, NOT16 = 0x4d, SIGNS = 0xc4;
+/** two halves out of the two on the stack: 0 and 1 are those of the first one, 2 and 3 those of the second */
+const halves = (low, high) => { simd(SHUFFLE); for (let k = 0; k < 16; k++) w((k < 8 ? low : high) * 8 + (k & 7)); };
 
 // a WebAssembly module: types, imports, functions, exports, table entries, code
 const TYPES = [
@@ -205,24 +211,27 @@ function flagsOf(i) {
 let user = false; // which privilege level the code runs at
 let have = 0; // a bit per register: its local is up to date
 let short = 0; // a bit per register: its upper half is zero
+let havex = 0, xmms = []; // the same for the xmm registers, and which locals they have. only what's needed gets one
 let flags = null; // the result that the flags come from
 let ins = null; // the instruction at hand
 let tlb = TLB, why = 0;
 // locals: 0 is the block to start at, 1 to 16 the registers, then these, then whatever is needed
 const AT = 17, ENTRY = 18, LEFTOVER = 19, FIRST_FREE = 20;
-let types = [], free4 = [], free8 = [], used4 = [], used8 = [];
+let types = [], free4 = [], free8 = [], freef = [], used4 = [], used8 = [], usedf = [];
 const local8 = () => { const l = free8.pop() ?? types.push(I64) + FIRST_FREE - 1; used8.push(l); return l; };
 const local4 = () => { const l = free4.pop() ?? types.push(I32) + FIRST_FREE - 1; used4.push(l); return l; };
+const localf = () => { const l = freef.pop() ?? types.push(F64) + FIRST_FREE - 1; usedf.push(l); return l; };
 const freeAll = () => {
   const { a, b, r, c, o } = flags, still = (l) => l === a || l === b || l === r || l === c || l === o;
   used4 = used4.filter((l) => still(l) || (free4.push(l), false));
   used8 = used8.filter((l) => still(l) || (free8.push(l), false));
+  freef.push(...usedf); usedf = [];
 };
 
 // imported functions, in this order
-const LOAD = 0, STORE = 1, FLAGS = 2, HIGH_U = 3, HIGH_S = 4, MOVS = 5, STOS = 6, SYS = 7;
+const LOAD = 0, STORE = 1, FLAGS = 2, HIGH_S = 3, MOVS = 4, STOS = 5, SYS = 6, IMPORTED = 7;
 const PREFIX = new Uint8Array([...MAGIC, ...TYPE_SECTION,
-  ...imports([["load", 1], ["store", 2], ["flags", 3], ["highu", 4], ["highs", 4], ["movs", 7], ["stos", 7], ["sys", 5]]), 3, 2, 1, 0]);
+  ...imports([["load", 1], ["store", 2], ["flags", 3], ["highs", 4], ["movs", 7], ["stos", 7], ["sys", 5]]), 3, 2, 1, 0]);
 
 const log2 = (s) => (s === 8 ? 3 : s >> 1);
 const bits = (s) => s * 8;
@@ -246,6 +255,14 @@ function setr(r, s) {
   rd(r); c8(s === 2 ? -65536 : low ? -65281 : -256); w(AND8, OR8);
   const was = short; wr(r); short = was;
 }
+/** the local of an xmm register, with what's in it */
+function xmm(r) {
+  const l = (xmms[r] ??= types.push(V128) + FIRST_FREE - 1);
+  if (!((havex >> r) & 1)) { c4(0); simd(LOAD16, 4); unsigned(XMM + r * 16); set(l); havex |= 1 << r; }
+  return l;
+}
+const getx = (r) => get(xmm(r));
+function setx(r) { const l = (xmms[r] ??= types.push(V128) + FIRST_FREE - 1); set(l); havex |= 1 << r; c4(0); get(l); simd(STORE16, 4); unsigned(XMM + r * 16); }
 
 // memory
 function address(mem) {
@@ -274,13 +291,29 @@ function find(a, s, write) {
   w(IFF, I32); there(a);
   w(ELSE); keepFlags(); get(a); c4(why | (log2(s) << 12) | (write ? 1 << 16 : 0)); call(LOAD); w(END);
 }
-const LOADS = { 1: 0x31, 2: 0x33, 4: 0x35, 8: 0x29 }, SIGNED = { 1: 0x30, 2: 0x32, 4: 0x34, 8: 0x29 }, STORES = { 1: 0x3c, 2: 0x3d, 4: 0x3e, 8: 0x37 };
+const LOADS = { 1: 0x31, 2: 0x33, 4: 0x35, 8: 0x29 }, FLOAT = { 8: 0x2b }, SIGNED = { 1: 0x30, 2: 0x32, 4: 0x34, 8: 0x29 }, STORES = { 1: 0x3c, 2: 0x3d, 4: 0x3e, 8: 0x37 };
 function loadFrom(a, s, write = false, how = LOADS) { find(a, s, write); w(how[s], 0, 0); }
 function load(mem, s, how = LOADS) { address(mem); set(AT); loadFrom(AT, s, false, how); }
 function storeTo(a, v, s) {
   known(a, s, true);
   w(IFF, VOID); there(a); get(v); w(STORES[s], 0, 0);
   w(ELSE); keepFlags(); get(a); get(v); c4(why | (log2(s) << 12)); call(STORE); w(END);
+}
+/** 16 bytes. in two halves if we don't know where they are */
+function load16(mem) {
+  const a = local8();
+  address(mem); set(a); known(a, 16, false);
+  w(IFF, V128); there(a); simd(LOAD16, 0, 0);
+  w(ELSE); loadFrom(a, 8); simd(SPLAT8); get(a); c8(8); w(ADD8); set(a); loadFrom(a, 8); simd(PUT_HALF, 1); w(END);
+}
+/** the lower (0) or upper (1) half of an xmm register or all of it (2), to where local a says */
+function storex(a, r, which) {
+  const x = xmm(r), v = local8();
+  known(a, which === 2 ? 16 : 8, true);
+  w(IFF, VOID); there(a); get(x); if (which === 2) simd(STORE16, 0, 0); else simd(STORE_HALF, 0, 0, which);
+  w(ELSE); get(x); simd(HALF, which & 1); set(v); storeTo(a, v, 8);
+  if (which === 2) { get(x); simd(HALF, 1); set(v); get(a); c8(8); w(ADD8); set(a); storeTo(a, v, 8); }
+  w(END);
 }
 /** the operand that can be a register or in memory */
 function operand(s) { if (ins.mem) load(ins.mem, s); else getr(ins.rm, s); }
@@ -494,6 +527,14 @@ function shiftDouble(left, byCL, need) {
   from("bits", 4, { r: now });
 }
 
+/** the upper 64 bits of the product of locals a and b, from four products of 32 bits. t and u are two more */
+function upper(a, b, t, u) {
+  const low = (x) => { get(x); cut(4); }, up = (x) => { get(x); c8(32); w(SHR8); };
+  up(a); low(b); w(MUL8); low(a); low(b); w(MUL8); c8(32); w(SHR8, ADD8); set(t);
+  low(a); up(b); w(MUL8); low(t); w(ADD8); set(u);
+  up(a); up(b); w(MUL8); up(t); w(ADD8); up(u); w(ADD8);
+}
+
 /** a product that may not fit. pushes it, and sets carry and overflow if it didn't */
 function multiply(s, a, b, need) {
   const x = local8(), y = local8(), r = local8();
@@ -525,7 +566,7 @@ function group3(s, need) {
     if (g === 5) { get(y); sign(s); set(y); }
     const x = local8(); getr(0, s); if (g === 5) sign(s); set(x);
     get(x); get(y); w(MUL8); set(low);
-    if (s === 8) { get(x); get(y); call(g === 5 ? HIGH_S : HIGH_U); set(high); get(low); wr(0); get(high); wr(2); }
+    if (s === 8) { if (g === 5) { get(x); get(y); call(HIGH_S); } else upper(x, y, local8(), local8()); set(high); get(low); wr(0); get(high); wr(2); }
     else if (s === 1) { get(low); cut(2); setr(0, 2); }
     else { get(low); c8(bits(s)); w(SHR8); cut(s); set(high); get(low); cut(s); setr(0, s); get(high); setr(2, s); }
     if (!need) return;
@@ -600,70 +641,89 @@ const RAISE = 0, DIVIDE = 1, IN = 2, OUT = 3, HALT = 4, CPUID = 5, RDMSR = 6, WR
   GETCR = 13, SETCR = 14, IRET = 15, RETF = 16, SYSCALL = 17, FXSAVE = 18, FXRSTOR = 19, RANDOM = 20, GETSEG = 21, SETSEG = 22, STRING = 23, POPF = 24, GETMXCSR = 25, SETMXCSR = 26, SWAPGS = 27;
 function sys(what, more = 0, keep = false) {
   keepFlags(); c4(what | (more << 8)); c4(why | (ins.len << 20)); call(SYS);
-  if (!keep) { have = 0; short = 0; }
+  if (!keep) { have = 0; short = 0; havex = 0; }
 }
 const withAddress = (what) => { save8(ADDR, () => address(ins.mem)); sys(what); };
 
-/** floating point: only what works on one 64-bit number */
+/** floating point with one 64-bit number (sd) or two at once (pd). single precision isn't there */
 function float(op) {
-  const { rep, small, reg, rm, mem, s, imm } = ins, x = XMM + reg * 16;
-  const wide = () => { if (mem) load(mem, 8); else load8(XMM + rm * 16); };
-  const number = () => { wide(); w(0xbf); }; // as a float
-  const put = (f) => save8(x, f), clear = () => save8(x + 8, () => c8(0));
+  const { rep, small, reg, rm, mem, s, imm } = ins, one = rep === 0xf2, two = !rep && small;
+  const number = () => { if (mem) load(mem, 8, FLOAT); else { getx(rm); simd(NUMBER, 0); } }; // the lower number of the other operand
+  const pair = () => { if (mem) load16(mem); else getx(rm); }; // both of them
+  const either = () => { if (mem && one) { address(mem); set(AT); find(AT, 8, false); simd(LOAD_LOWER, 0, 0); } else pair(); }; // what this instruction needs
+  const place = () => { const a = local8(); address(mem); set(a); return a; };
+  const lower = (f) => { getx(reg); f(); simd(PUT_NUMBER, 0); setx(reg); }; // only that one changes
+  const zeros = () => simd(ZEROS, ...new Array(16).fill(0));
   switch (op) {
-    case 0x16e: if (!small) return false; { const v = local8(); operand(s === 8 ? 8 : 4); set(v); put(() => get(v)); clear(); } return true;
-    case 0x17e:
-      if (rep === 0xf3) { const v = local8(); wide(); set(v); put(() => get(v)); clear(); return true; }
-      if (!small) return false;
-      { const v = local8(), t = s === 8 ? 8 : 4; load8(x); cut(t); if (mem) { set(v); const a = local8(); address(mem); set(a); storeTo(a, v, t); } else setr(rm, t); } return true;
     case 0x110: case 0x111: case 0x128: case 0x129: { // moves
       if (rep === 0xf3 || (rep && op > 0x111)) return false;
-      const to = op & 1, one = rep === 0xf2;
-      const v = local8(), u = local8(), a = local8();
-      if (!mem) { const [d, e] = to ? [rm, reg] : [reg, rm]; load8(XMM + e * 16); set(v); load8(XMM + e * 16 + 8); set(u); save8(XMM + d * 16, () => get(v)); if (!one) save8(XMM + d * 16 + 8, () => get(u)); return true; }
-      address(mem); set(a);
-      if (to) {
-        load8(x); set(v); storeTo(a, v, 8);
-        if (!one) { get(a); c8(8); w(ADD8); set(a); load8(x + 8); set(v); storeTo(a, v, 8); }
-      } else {
-        loadFrom(a, 8); set(v);
-        if (one) c8(0); else { get(a); c8(8); w(ADD8); set(a); loadFrom(a, 8); }
-        set(u); put(() => get(v)); save8(x + 8, () => get(u));
-      }
+      const to = op & 1;
+      if (mem) { if (to) storex(place(), reg, one ? 0 : 2); else { either(); setx(reg); } return true; }
+      const [d, e] = to ? [rm, reg] : [reg, rm];
+      if (one) { getx(d); getx(e); simd(NUMBER, 0); simd(PUT_NUMBER, 0); } else getx(e);
+      setx(d); return true;
+    }
+    case 0x112: case 0x113: case 0x116: case 0x117: { // moves of one half
+      if (rep) return false;
+      const half = op & 4 ? 1 : 0;
+      if (mem && op & 1) storex(place(), reg, half);
+      else if (mem) { address(mem); set(AT); find(AT, 8, false); getx(reg); simd(LOAD_HALF, 0, 0, half); setx(reg); }
+      else if (small || op & 1) return false;
+      else { getx(reg); getx(rm); if (half) halves(0, 2); else halves(3, 1); setx(reg); }
       return true;
     }
-    case 0x157: case 0x154: case 0x156: case 0x155: case 0x1ef: { // xor, and, or, and-not on all 128 bits
-      if (rep || mem) return false;
-      const both = (at) => { load8(x + at); if (op === 0x155) { c8(-1); w(XOR8); } load8(XMM + rm * 16 + at); w(op === 0x157 || op === 0x1ef ? XOR8 : op === 0x156 ? OR8 : AND8); };
-      const v = local8(); both(0); set(v); save8(x + 8, () => both(8)); put(() => get(v)); return true;
-    }
-    case 0x12a: if (rep !== 0xf2) return false; { const v = local8(); operand(s); sign(s); set(v); put(() => { get(v); w(0xb9, 0xbd); }); } return true;
-    case 0x12c: if (rep !== 0xf2) return false; { // cut to a whole number. what doesn't fit is the smallest one
-      const v = local8(); wide(); set(v);
+    case 0x16e: if (!two) return false; { const v = local8(); operand(s === 8 ? 8 : 4); set(v); zeros(); get(v); simd(PUT_HALF, 0); setx(reg); } return true;
+    case 0x17e:
+      if (rep === 0xf3) { if (mem) { address(mem); set(AT); find(AT, 8, false); simd(LOAD_LOWER, 0, 0); } else { getx(rm); zeros(); halves(0, 2); } setx(reg); return true; }
+      if (!two) return false;
+      { const t = s === 8 ? 8 : 4; getx(reg); simd(HALF, 0); cut(t); if (mem) { const v = local8(); set(v); storeTo(place(), v, t); } else setr(rm, t); } return true;
+    case 0x1d6: if (!two) return false; if (mem) storex(place(), reg, 0); else { getx(reg); zeros(); halves(0, 2); setx(rm); } return true;
+    case 0x154: case 0x155: case 0x156: case 0x157: case 0x1ef: // and, and-not, or, xor on all 128 bits
+      if (rep || (op === 0x1ef && !small)) return false;
+      if ((op === 0x157 || op === 0x1ef) && !mem && reg === rm) zeros(); // the usual way to get zeros
+      else if (op === 0x155) { pair(); getx(reg); simd(ANDNOT16); }
+      else { getx(reg); pair(); simd(op === 0x154 ? AND16 : op === 0x156 ? OR16 : XOR16); }
+      setx(reg); return true;
+    case 0x114: case 0x115: if (!two) return false; getx(reg); pair(); if (op & 1) halves(1, 3); else halves(0, 2); setx(reg); return true;
+    case 0x1c6: if (!two) return false; getx(reg); pair(); halves(imm & 1, 2 + ((imm >> 1) & 1)); setx(reg); return true;
+    case 0x150: if (!two || mem) return false; getx(rm); simd(SIGNS); w(WIDEN); setr(reg, 4); return true;
+    case 0x12a: if (!one) return false; { const v = local8(); operand(s); sign(s); set(v); lower(() => { get(v); w(0xb9); }); } return true;
+    case 0x12c: if (!one) return false; { // cut to a whole number. what doesn't fit is the smallest one
+      const v = localf(); number(); set(v);
       const limit = s === 8 ? 2 ** 63 : 2 ** 31;
       c8(s === 8 ? -(2n ** 63n) : 2 ** 31);
-      get(v); w(0xbf, 0xfc, 6);
-      get(v); w(0xbf); f8(limit); w(0x63);
-      if (s === 4) { get(v); w(0xbf); f8(-limit - 1); w(0x64, AND); }
+      get(v); w(0xfc, 6);
+      get(v); f8(limit); w(0x63);
+      if (s === 4) { get(v); f8(-limit - 1); w(0x64, AND); }
       w(EQZ, SELECT); cut(s); setr(reg, s);
     } return true;
-    case 0x151: case 0x158: case 0x159: case 0x15c: case 0x15e:
-      if (rep !== 0xf2) return false;
-      { const v = local8(); wide(); set(v); put(() => { if (op !== 0x151) { load8(x); w(0xbf); } get(v); w(0xbf, { 0x151: 0x9f, 0x158: 0xa0, 0x159: 0xa2, 0x15c: 0xa1, 0x15e: 0xa3 }[op], 0xbd); }); } return true;
+    case 0x151: case 0x158: case 0x159: case 0x15c: case 0x15e: { // root, add, multiply, subtract, divide
+      if (!one && !two) return false;
+      const k = [0x151, 0x158, 0x159, 0x15c, 0x15e].indexOf(op);
+      if (one) lower(() => { if (k) { getx(reg); simd(NUMBER, 0); } number(); w([0x9f, 0xa0, 0xa2, 0xa1, 0xa3][k]); });
+      else { if (k) getx(reg); pair(); simd([0xef, 0xf0, 0xf2, 0xf1, 0xf3][k]); setx(reg); }
+      return true;
+    }
+    case 0x15d: case 0x15f: // the smaller, the larger. the other operand if they are equal or one isn't a number
+      if (!one && !two) return false;
+      either(); getx(reg); simd(op === 0x15d ? 0xf6 : 0xf7); if (one) { getx(reg); halves(0, 3); }
+      setx(reg); return true;
     case 0x1c2: { // compare: all ones or all zeros
-      if (rep !== 0xf2 || imm < 0 || imm > 7) return false;
-      const v = local8(), a = () => { load8(x); w(0xbf); }, b = () => { get(v); w(0xbf); }; wide(); set(v);
-      put(() => {
-        if ((imm & 3) === 3) { a(); a(); w(0x61); b(); b(); w(0x61, AND); if (imm === 3) w(EQZ); }
-        else { a(); b(); w([0x61, 0x63, 0x65][imm & 3]); if (imm & 4) w(EQZ); }
-        c4(0); w(0x46); w(0xad); c8(1); w(SUB8); // 1 becomes all ones
-      }); return true;
+      if ((!one && !two) || imm < 0 || imm > 7) return false;
+      const compare = (o) => { getx(reg); either(); simd(o); };
+      if ((imm & 3) !== 3) { compare([0x47, 0x49, 0x4b][imm & 3]); if (imm & 4) simd(NOT16); }
+      else { // are both numbers? only then they are equal to themselves
+        const v = (xmms[16] ??= types.push(V128) + FIRST_FREE - 1);
+        either(); set(v); get(v); get(v); simd(0x47); getx(reg); getx(reg); simd(0x47); simd(AND16); if (imm === 3) simd(NOT16);
+      }
+      if (one) { getx(reg); halves(0, 3); }
+      setx(reg); return true;
     }
     case 0x12e: case 0x12f: { // compare into the flags
-      if (rep || !small) return false;
-      const v = local8(), r = local4(), a = () => { load8(x); w(0xbf); }, b = () => { get(v); w(0xbf); }; wide(); set(v);
-      a(); a(); w(0x62); b(); b(); w(0x62, OR); set(r); // is one of them not a number?
-      a(); b(); w(0x63); get(r); w(OR); a(); b(); w(0x61); get(r); w(OR); c4(6); w(SHL, OR); get(r); c4(2); w(SHL, OR); set(r);
+      if (!two) return false;
+      const a = localf(), b = localf(), r = local4(); number(); set(b); getx(reg); simd(NUMBER, 0); set(a);
+      get(a); get(a); w(0x62); get(b); get(b); w(0x62, OR); set(r); // is one of them not a number?
+      get(a); get(b); w(0x63); get(r); w(OR); get(a); get(b); w(0x61); get(r); w(OR); c4(6); w(SHL, OR); get(r); c4(2); w(SHL, OR); set(r);
       from("bits", 4, { r }); return true;
     }
   }
@@ -880,14 +940,14 @@ function piece(start, page, fetch, slot, only) {
   }
   // the blocks one after the other, inside of as many labels: jumping forward is leaving one of them,
   // jumping back goes through the loop around it all
-  n = 0; types = []; free4 = []; free8 = []; used4 = []; used8 = [];
+  n = 0; types = []; xmms = []; free4 = []; free8 = []; freef = []; used4 = []; used8 = []; usedf = [];
   save4Budget();
   w(LOOP, VOID);
   for (let k = 0; k < blocks.length; k++) w(BLOCK, VOID);
   get(0); w(BR_TABLE); unsigned(blocks.length); for (let k = 0; k <= blocks.length; k++) unsigned(Math.min(k, blocks.length - 1));
   for (let k = 0; k < blocks.length; k++) {
     w(END);
-    have = 0; short = 0; flags = { kind: "memory" };
+    have = 0; short = 0; havex = 0; flags = { kind: "memory" };
     let count = 0;
     const { list } = blocks[k];
     const spend = () => { get(LEFTOVER); c4(count); w(SUB, 0x21, LEFTOVER); };
@@ -967,7 +1027,7 @@ function finish(slot, starts) {
   for (const t of types) { const l = runs[runs.length - 1]; if (l[1] === t) l[0]++; else runs.push([1, t]); }
   locals.push(...leb(runs.length)); for (const [c, t] of runs) locals.push(...leb(c), t);
   const index = []; { const keep = n; n += 8; const at = n; c4(slot); w(END); index.push(...out.subarray(at, n)); n = keep; }
-  const table = section(9, [1, 0, ...index, 1, 8]), size = leb(locals.length + n), whole = leb(1 + size.length + locals.length + n);
+  const table = section(9, [1, 0, ...index, 1, IMPORTED]), size = leb(locals.length + n), whole = leb(1 + size.length + locals.length + n);
   const head = [...table, 10, ...whole, 1, ...size, ...locals], bytes = new Uint8Array(PREFIX.length + head.length + n);
   bytes.set(PREFIX); bytes.set(head, PREFIX.length); bytes.set(out.subarray(0, n), PREFIX.length + head.length);
   return { bytes, starts };
@@ -998,16 +1058,8 @@ function core() {
     }
     c4(0);
   });
-  // the upper 64 bits of a product, from four products of 32 bits
-  const high = () => {
-    const [a, b, t, u] = [0, 1, 2, 3], low = (x) => { get(x); cut(4); }, up = (x) => { get(x); c8(32); w(SHR8); };
-    up(a); low(b); w(MUL8); low(a); low(b); w(MUL8); c8(32); w(SHR8, ADD8); set(t);
-    low(a); up(b); w(MUL8); low(t); w(ADD8); set(u);
-    up(a); up(b); w(MUL8); up(t); w(ADD8); up(u); w(ADD8);
-  };
-  body([[2, I64]], high);
-  body([[2, I64]], () => { // signed: the unsigned one, minus the other for each negative
-    high(); get(0); c8(63); w(SAR8); get(1); w(AND8, SUB8); get(1); c8(63); w(SAR8); get(0); w(AND8, SUB8);
+  body([[2, I64]], () => { // the upper 64 bits of a signed product: of the unsigned one, minus the other for each negative
+    upper(0, 1, 2, 3); get(0); c8(63); w(SAR8); get(1); w(AND8, SUB8); get(1); c8(63); w(SAR8); get(0); w(AND8, SUB8);
   });
   // rep movs and rep stos(size, why, tlb), as many bytes at once as both pages have
   const strings = (move) => body([[3, I64], [5, I32]], () => {
@@ -1067,7 +1119,7 @@ function core() {
     save8(RIP, () => get(pc));
     w(END); c4(0);
   });
-  const kinds = [1, 2, 3, 4, 4, 7, 7, 3], names = ["load", "store", "flags", "highu", "highs", "movs", "stos", "run"];
+  const kinds = [1, 2, 3, 4, 7, 7, 3], names = ["load", "store", "flags", "highs", "movs", "stos", "run"];
   return new Uint8Array([...MAGIC, ...TYPE_SECTION, ...imports([["jsload", 3], ["jsstore", 6], ["sys", 5]]),
     ...section(3, [kinds.length, ...kinds]),
     ...section(7, [names.length, ...names.flatMap((s, k) => [...name(s), 0, k + 3])]),

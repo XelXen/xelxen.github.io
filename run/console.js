@@ -24,15 +24,16 @@ function sequence(e) {
 const EMPTY = "  "; // phones only say how the text changed, so there has to be some that can be deleted
 const LETTER = [10, 20], EDGE = 5;
 
-const still = matchMedia("(prefers-reduced-motion: reduce)");
+const still = matchMedia("(prefers-reduced-motion: reduce)"), coarse = matchMedia("(pointer: coarse)");
 
 export class Console {
   /**
    * box: what fills the display in full screen. room: the part of it that the screen has to fit into. canvas and input are in there.
-   * log: what screen readers read. inside(state): how it goes in the machine, failed(why): not at all. grown(large): full screen, or back
+   * log: what screen readers read. inside(state): how it goes in the machine, failed(why): not at all. grown(large): full screen, or back.
+   * clicks(on): a program wants them, or not any more
    */
-  constructor({ box, room, canvas, input, log, inside, failed, grown }) {
-    Object.assign(this, { box, room, canvas, input, log, inside, failed, grown });
+  constructor({ box, room, canvas, input, log, inside, failed, grown, clicks }) {
+    Object.assign(this, { box, room, canvas, input, log, inside, failed, grown, clicks });
     this.ctx = canvas.getContext("2d", { alpha: false });
     this.width = this.height = this.columns = this.rows = 0; this.text = this.said = ""; this.brackets = false;
     this.at = { x: 0, y: 0 }; this.left = 0;
@@ -42,24 +43,33 @@ export class Console {
 
   // ---------- the machine ----------
 
-  /** switches it on, or off and on again. then the shell gets this command, if there is one */
+  /**
+   * switches it on, or off and on again. then the shell gets this command, if there is one.
+   * fills: that draws something as large as the screen. when the size changes it runs again, unless somebody did something since
+   */
   start(run, fills) {
     if (!this.worker) {
-      try { this.worker = new Worker(new URL("pc-worker.js?v=3", import.meta.url), { type: "module" }); } catch (e) { this.failed(e.message); return; }
+      try { this.worker = new Worker(new URL("pc-worker.js?v=4", import.meta.url), { type: "module" }); } catch (e) { this.failed(e.message); return; }
       this.worker.onerror = (e) => this.failed(e.message ?? "");
       this.worker.onmessage = ({ data }) => this.answer(data);
     }
-    this.text = this.rest = ""; this.brackets = this.program = false; this.above = true; this.below = false;
+    this.text = this.rest = ""; this.brackets = this.program = this.mouse = false; this.above = true; this.below = false;
     this.again = null; this.resize(); this.again = fills ? run : null;
     this.send({ start: true, run });
   }
-  /** fills: it draws something as large as the screen. when that changes it runs again, unless somebody typed something since */
-  run(command, fills) { if (this.isOff()) this.start(command, fills); else { this.again = fills ? command : null; this.left = 0; this.send({ run: command }); } }
+  run(command) { if (this.isOff()) this.start(command); else { this.again = null; this.left = 0; this.send({ run: command }); } }
   isOff() { return this.state === "off" || this.state === "stopped"; }
   send(what) { this.worker?.postMessage(what); }
   type(text) { if (text) { this.again = null; this.left = 0; this.send({ text }); } }
-  /** a key by its name, like F5 or ctrl-c */
-  press(name) { const ctrlKey = name.startsWith("ctrl-"); this.type(sequence({ key: ctrlKey ? name.slice(5) : name, ctrlKey, shiftKey: false, altKey: false, getModifierState: () => false })); }
+  /** keys by their names, like F5 or ctrl-c, with spaces between them */
+  press(names) {
+    const keys = names.split(" ").map((name) => {
+      const ctrlKey = name.startsWith("ctrl-"), key = ctrlKey ? name.slice(5) : name;
+      return sequence({ key, ctrlKey, shiftKey: false, altKey: false, getModifierState: () => false }) ?? key;
+    });
+    // escape with a letter right behind it would be alt and that letter. a button of the mouse that goes up changes nothing
+    this.type(keys.map((key, i) => (key === "\x1b" && i < keys.length - 1 ? key + "\x1b[<0;1;1m" : key)).join(""));
+  }
 
   answer(data) {
     if (data.pixels) {
@@ -70,7 +80,7 @@ export class Console {
       // where somebody types, few lines change. phones move the page so that this one can be seen
       if (rows <= 4 * LETTER[1]) this.input.style.top = `${((from + rows / 2) / height) * 100}%`;
     } else if (data.text) this.read(data.text);
-    else if ("program" in data) Object.assign(this, data);
+    else if ("program" in data) { Object.assign(this, data); this.room.classList.toggle("takes-clicks", this.mouse); this.clicks(this.mouse); }
     else if (data.rest) { if (!this.left && !this.held) this.glide(data.rest * this.canvas.clientHeight / this.height, 30); }
     else if (data.state) { this.state = data.state; this.inside(data); }
     else if ("fail" in data) this.failed(data.fail);
@@ -203,7 +213,7 @@ export class Console {
     /** is this movement for the terminal? */
     const takes = (down, now) => {
       if (this.large) return true; // there's nothing else
-      if (!(this.used || document.activeElement === this.input) || this.isOff() || now - passed < 450) return false;
+      if (this.mouse || !(this.used || document.activeElement === this.input) || this.isOff() || now - passed < 450) return false;
       if (!(down > 0 ? this.below : this.above) && now - taken > 600) return false;
       taken = now; return true;
     };
@@ -252,14 +262,29 @@ export class Console {
     this.gliding = requestAnimationFrame(step);
   }
 
+  // ---------- clicks ----------
+
+  /** for programs that want to know which letter it was */
+  point({ clientX, clientY }) {
+    const { left, top, width, height } = this.canvas.getBoundingClientRect(), columns = this.width / LETTER[0], rows = this.height / LETTER[1];
+    const column = Math.floor(((clientX - left) / width) * columns) + 1, row = Math.floor(((clientY - top) / height) * rows) + 1;
+    if (column < 0 || row < 0 || column > columns + 1 || row > rows + 1) return; // the last letter is easy to miss, but not by more than one
+    this.again = null; this.send({ click: [Math.min(columns, Math.max(1, column)), Math.min(rows, Math.max(1, row))] });
+  }
+
   // ---------- keys ----------
 
   listen() {
     const { room, input } = this;
-    let before = EMPTY, escaped = -1e4;
+    let before = EMPTY, escaped = -1e4, mouse = false, typing = false;
     const reset = () => { input.value = before = EMPTY; };
     reset();
-    room.addEventListener("click", () => this.focus());
+    room.addEventListener("pointerdown", (e) => { mouse = e.pointerType === "mouse"; typing = document.activeElement === input; });
+    room.addEventListener("click", (e) => {
+      // the first click of a mouse is there to type here, and only the next ones are for the program. a finger always means that
+      if (this.mouse && (typing || !mouse)) this.point(e);
+      if (!this.mouse || mouse || !coarse.matches) this.focus(); // the keyboard of a phone would be in the way of what one wants to touch
+    });
     input.addEventListener("focus", () => { this.used = true; });
     input.addEventListener("keydown", (e) => {
       // the shell does nothing with these. half a screen

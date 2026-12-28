@@ -1,13 +1,13 @@
 // Ties the page to the table: which object sits in which slot, how far apart it is,
 // and what happens when you poke it.
-import * as T from "./three.js?v=1";
-import { Assembly, C, clamp, comp, damp, mix, smooth, spring } from "./kit.js?v=1";
-import { makeStage } from "./stage.js?v=1";
-import { makeName } from "./name.js?v=1";
-import * as Story from "./story.js?v=1";
-import { makeThing, twin } from "./things.js?v=1";
-import * as Tape from "./tape.js?v=1";
-import { usePhone } from "./phone.js?v=1";
+import * as T from "./three.js?v=2";
+import { Assembly, C, clamp, comp, damp, mix, smooth, spring } from "./kit.js?v=2";
+import { makeStage } from "./stage.js?v=2";
+import { makeName } from "./name.js?v=2";
+import * as Story from "./story.js?v=2";
+import { makeThing, twin } from "./things.js?v=2";
+import * as Tape from "./tape.js?v=2";
+import { usePhone } from "./phone.js?v=2";
 
 const root = document.documentElement, $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 const calmQ = matchMedia("(prefers-reduced-motion: reduce)"), noHover = matchMedia("(hover: none)");

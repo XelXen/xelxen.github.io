@@ -1,7 +1,7 @@
 // One camera over one long table. Every model is pinned to an element on the page
 // (its slot), so the words stay ordinary HTML and the objects sit where the layout puts them.
-import * as T from "./three.js?v=1";
-import { studio } from "./kit.js?v=1";
+import * as T from "./three.js?v=2";
+import { studio } from "./kit.js?v=2";
 
 const FOV = 20, D = 24, HALF = Math.tan((FOV / 2) * T.MathUtils.DEG2RAD);
 

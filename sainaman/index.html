@@ -22,13 +22,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400..900&display=swap">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 <script>
   // The page works as plain HTML. With WebGL it becomes a table of things you can open.
   document.documentElement.className = "js" + (document.createElement("canvas").getContext("webgl2") ? " has-3d" : "");
 </script>
-<link rel="modulepreload" href="js/three.js?v=1">
-<script type="module" src="js/main.js?v=1" onerror="document.documentElement.classList.remove('has-3d')"></script>
+<link rel="modulepreload" href="js/three.js?v=2">
+<script type="module" src="js/main.js?v=2" onerror="document.documentElement.classList.remove('has-3d')"></script>
 </head>
 <body>
 <a class="skip" href="#work">Skip to the work</a>
@@ -820,8 +820,15 @@
 
 <div class="held" role="dialog" aria-modal="true" aria-label="The phone" hidden>
   <div class="held__bar"><output aria-live="polite">This recovery works. Try to break it.</output><button type="button">Close</button></div>
+  <div class="held__side" role="group" aria-label="The phone’s buttons">
+    <button type="button" data-do="up" aria-label="Volume up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5v5h3.5L12 19V5L6.5 9.5zM16 12h6M19 9v6"/></svg></button>
+    <button type="button" data-do="down" aria-label="Volume down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5v5h3.5L12 19V5L6.5 9.5zM16 12h6"/></svg></button>
+    <button type="button" data-do="power" aria-label="Power"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M7 6.3a8 8 0 1 0 10 0"/></svg></button>
+    <button type="button" data-do="fresh" hidden>Start over</button>
+  </div>
   <div class="held__glass"><canvas tabindex="0" role="application" aria-label="The phone’s screen"></canvas></div>
 </div>
+<div class="sr" id="phone-said" aria-live="polite"></div>
 <input type="file" id="zip" accept=".zip,application/zip" aria-label="A zip to install on the phone" hidden>
 </body>
 </html>

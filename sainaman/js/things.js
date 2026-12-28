@@ -1,6 +1,6 @@
 // Everything on the work table: one small object for each piece of work.
 // They all look alike until they come apart, because what matters is inside.
-import { Assembly, C, Q, arc, ball, box, comp, cyl, dome, drawn, dress, extrude, gear, lathe, pcb, rect, rng, round, shape, spring, tone, torus, tub, tube } from "./kit.js?v=1";
+import { Assembly, C, Q, arc, ball, box, comp, cyl, dome, drawn, dress, extrude, gear, lathe, pcb, rect, rng, round, shape, spring, tone, torus, tub, tube } from "./kit.js?v=2";
 
 const M = { metal: 1, rough: 0.28 }, GLASS = { rough: 0.04, metal: 0.3 };
 const up = [0, 0, 0]; // no rotation

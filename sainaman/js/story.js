@@ -1,8 +1,8 @@
 // The six objects in the story, each one a small working thing.
 // Every maker returns { obj, w, d, h, size when apart, update(dt, time, state) }.
-import * as T from "./three.js?v=1";
-import { Assembly, C, Q, arc, ball, box, clamp, comp, cyl, damp, dome, extrude, lathe, mix, pcb, rect, rng, round, shape, smooth, spring, tone, torus, travel, tube } from "./kit.js?v=1";
-import { TALL, W as WIDE, makeRecovery } from "./recovery.js?v=1";
+import * as T from "./three.js?v=2";
+import { Assembly, C, Q, arc, ball, box, clamp, comp, cyl, damp, dome, extrude, lathe, mix, pcb, rect, rng, round, shape, smooth, spring, tone, torus, travel, tube } from "./kit.js?v=2";
+import { TALL, W as WIDE, makeRecovery } from "./recovery.js?v=2";
 
 export const wrap = (...meshes) => { const g = new T.Group(); g.add(...meshes); return g; };
 export const canvasTex = (w, h, draw, how) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d", how); draw(x, w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.redraw = (f) => { f(x, w, h); t.needsUpdate = true; }; return t; };
@@ -153,26 +153,32 @@ export function phone(S, live = true) {
   a.part({ out: [0, 0, 0.2 * step] }, () => { a.at([0, 2.02, -0.03], [Q, 0, 0], () => pcb(a, 1.0, 0.72, "#0f8f5b"), [1, 0.3, 1]); });
   a.part({ out: [0, 0, 0.1 * step] }, () => { a.at([0, 0.16, -0.03], [Q, 0, 0], () => { a.add(box(1.0, 0.03, 0.2, 0.01), "#0f8f5b", { p: [0, 0.015, 0] }); comp.plug(a, 3, C.steel); a.at([0.32, 0, 0], [0, 0, 0], () => comp.chip(a, 0.18, 0.12, 4)); a.at([-0.33, 0.03, 0], [0, 0, 0], () => comp.motor(a, 0.05, 0.12)); }, [1, 0.45, 1]); });
   a.part({ out: [0.05, 0.12, 0.62 * step], spin: [0, 0.3, 0], late: 0.4 }, () => { for (const y of [2.29, 2.03]) { a.add(box(0.2, 0.2, 0.05, 0.015), C.ink, { p: [0.4, y, 0] }); a.add(cyl(0.07, 0.04, { seg: 20 }), "#2c56ff", { p: [0.4, y, 0.02], q: [Q, 0, 0], rough: 0.1 }); } });
-  a.part({ out: [0, 0, 1.05 * step], late: 0.1 }, () => { a.add(extrude(shape(rect(W, H, 0.17, 12), [rect(W - 0.12, H - 0.12, 0.13, 12)]), 0.09, 0.02, 2), dk, { p: up(0.01) }); a.add(box(0.03, 0.34, 0.04, 0.012), dk, { p: [W / 2 + 0.012, 1.75, 0] }); a.add(box(0.03, 0.18, 0.04, 0.012), dk, { p: [W / 2 + 0.012, 1.38, 0] }); });
+  a.part({ out: [0, 0, 1.05 * step], late: 0.1 }, () => { a.add(extrude(shape(rect(W, H, 0.17, 12), [rect(W - 0.12, H - 0.12, 0.13, 12)]), 0.09, 0.02, 2), dk, { p: up(0.01) }); });
   for (const [x, y] of [[-0.45, 2.36], [0.46, 1.72], [-0.45, 1.72], [-0.45, 0.24], [0.45, 0.24]]) a.part({ out: [x * 0.25, 0.08, 0.72 * step], spin: [0, 0, 3], late: 0.6 }, () => a.at([x, y, -0.03], [Q, 0, 0], () => comp.screw(a, 0.03)));
   const m = a.build(), glass = new T.Mesh(extrude(face(W - 0.02, H - 0.02, 0.165), 0.035, 0.014, 2), new T.MeshStandardMaterial({ color: "#0d0e12", roughness: 0.12 }));
   glass.position.set(0, H / 2, 0.06); glass.castShadow = true;
+  // The buttons on its side are parts too, but they also go in when they are pressed.
+  const knob = (y, h, seed) => { const b = new Assembly(seed); b.part({ out: [0.24, 0, 1.05 * step], late: 0.1 }, () => b.add(box(0.03, h, 0.04, 0.012), dk)); const q = b.build(); Object.assign(q.u, m.u); q.position.y = y; q.in = q.tilt = q.lit = 0; return q; };
+  const rocker = knob(1.75, 0.34, 5), power = knob(1.38, 0.18, 6), glow = new T.Color(C.orange); let left = 0, flip = 1;
   // Its colours go to the page as they are. Converting them, or mixing them with what is behind, makes every new picture take several times longer.
   const tex = (shown ??= canvasTex(WIDE * 2, TALL * 2, os.draw, { alpha: false })), shines = new T.MeshBasicMaterial({ map: tex, toneMapped: false }); tex.colorSpace = "";
   shines.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <colorspace_fragment>", ""); };
   const uvShape = new T.ShapeGeometry(face(W - 0.1, H - 0.1, 0.13)), P = uvShape.attributes.position, U = uvShape.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i) / (W - 0.1) + 0.5, P.getY(i) / (H - 0.1) + 0.5);
-  const screen = new T.Mesh(uvShape, shines), front = wrap(glass, screen), lean = wrap(m, front), obj = wrap(lean);
+  const screen = new T.Mesh(uvShape, shines), front = wrap(glass, screen), lean = wrap(m, front, rocker, power), obj = wrap(lean);
   screen.position.set(0, H / 2, 0.0795); lean.rotation.set(-0.42, 0.85, 0, "YXZ"); lean.position.set(0, 0.1, 0.45);
   document.fonts?.ready.then(os.redraw);
   const st = {
     obj, u: m.u, w: 1.9, d: 1.5, h: 2.35, big: { w: 3.5, d: 2.2, h: 2.2 }, turn: lean, yaw0: 0.85,
-    screen, across: W - 0.1, up: H - 0.1,
+    screen, across: W - 0.1, up: H - 0.1, hot: "", shake(ms) { left = ms / 1000; }, // hot: the button that the mouse is over
     /** k: how far it is in your hands, where it faces the camera, el above the table. Returns the room that takes. */
     hold(k, el) { lean.rotation.x = mix(-0.42, -el, k); lean.rotation.y *= 1 - k; lean.position.set(0, mix(0.1, 0.05, k), mix(0.45, (H / 2) * Math.sin(el), k)); return { w: W + 0.06, d: H * Math.sin(el) + 0.08, h: H * Math.cos(el) + 0.08 }; },
     update(dt, t, { calm } = {}) {
       const k = travel(m.u.uX.value, 0.2), s = m.u.uS.value; front.position.set(0, Math.sin(t * 0.8) * 0.03 * k + s * 2, 2.0 * step * k); front.rotation.set(s * 2, s * 4, s); front.scale.setScalar(Math.max(0.001, 1 - smooth(0, 1, s)));
+      let busy = false; const on = live ? os.is().pressed : [], ease = (o, q, v) => { const n = calm || Math.abs(v - o[q]) < 0.002 ? v : damp(o[q], v, 26, dt); if (n !== o[q]) { o[q] = n; busy = true; } return n; };
+      for (const [q, l] of [[rocker, ["up", "down"]], [power, ["power"]]]) { q.position.x = W / 2 + 0.012 - ease(q, "in", l.some((n) => on.includes(n)) ? 1 : 0) * 0.011; q.rotation.z = ease(q, "tilt", l[1] ? on.includes("up") - on.includes("down") : 0) * 0.045; const lit = ease(q, "lit", l.includes(st.hot) ? 1 : 0); q.material.color.setScalar(1 - lit * 0.95); q.material.emissive.copy(glow).multiplyScalar(lit * 0.8); }
+      if (left > 0) { left -= dt; flip = -flip; if (!calm) lean.position.x += left > 0 ? flip * 0.007 : 0; busy = true; }
       if (live && os.tick(dt, calm)) { tex.redraw(os.draw); return true; }
-      return false;
+      return busy;
     },
   };
   return st;

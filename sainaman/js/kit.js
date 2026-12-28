@@ -1,6 +1,6 @@
 // The parts bin. Everything on this site is modelled here in code, out of a few
 // primitives, and every model knows how to come apart.
-import * as T from "./three.js?v=1";
+import * as T from "./three.js?v=2";
 
 export const V = (x, y, z) => new T.Vector3(x, y, z);
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));

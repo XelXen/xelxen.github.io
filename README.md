@@ -22,7 +22,7 @@ sed -i 's/?v=5/?v=6/g' index.html zoom.js levels.js run/*.js
 The portfolio does the same with its own number:
 
 ```sh
-sed -i 's/?v=1"/?v=2"/g' sainaman/index.html sainaman/js/*.js
+sed -i 's/?v=2"/?v=3"/g' sainaman/index.html sainaman/js/*.js
 ```
 
 ## Main site
@@ -85,8 +85,12 @@ The version in the text about the kernel in `index.html` has to be changed by ha
 | `sainaman/js/kit.js` | Shapes and parts, and `Assembly`, which moves many parts in one draw call |
 | `sainaman/js/name.js` | The name with opening letters |
 | `sainaman/js/story.js` | The six objects in the story |
-| `sainaman/js/recovery.js` | The recovery on the phone: its storage, what each function does, and every screen |
-| `sainaman/js/phone.js` | Using that phone: picking it up, its buttons, the keyboard, and full screen in a small window |
+| `sainaman/js/recovery.js` | The phone in the story: its storage, the recovery, Android, every screen, and the programs that only a phone has |
+| `sainaman/js/rom.js` | What is on that phone when it is new, and how to read a zip and its updater-script |
+| `sainaman/js/sh.js` | Its shell |
+| `sainaman/js/tools.js` | The programs that any shell needs, such as `ls`, `grep`, and `awk` |
+| `sainaman/js/term.js` | Its terminal and its text editor |
+| `sainaman/js/phone.js` | Using it: picking it up, the buttons on its side, the keyboard, and full screen in a small window |
 | `sainaman/js/things.js` | The small objects in the work grid, and four that are only on the timeline |
 | `sainaman/js/tape.js` | The tape measure that rolls out the timeline |
 | `sainaman/js/glyphs.js` | Letter outlines from Rubik Black |
@@ -98,7 +102,11 @@ Without WebGL 2 or JavaScript, the portfolio is a plain page with the same text.
 
 ### The phone
 
-The recovery in the story works on a made-up phone. Its zips, apps, and files are at the top of `sainaman/js/recovery.js`, under "what is on it when it is new". Each zip there has an updater-script, and installing the zip runs it, so a new zip can do anything the functions in `F` can. A visitor's own zip is read in the browser and never sent anywhere.
+The recovery in the story works on a made-up phone. Its zips, apps, and files are in `sainaman/js/rom.js`, under "what is on it when it is new". Installing a zip runs the installer inside it. That is either an updater-script, which can use the functions in `F` in `recovery.js`, or a shell script. A visitor's own zip is read in the browser and never sent anywhere.
+
+The buttons on its side depend on what is running. In Android they change the volume, turn the screen off, and open the power menu when Power is held. In the recovery and in fastboot they move and choose, because a phone may have no touch there.
+
+The shell is written for this page. It has the language of `sh`, and most of what bash adds to it. To add a program, put a function with its name in `TOOLS` in `tools.js`, or in `PHONE` in `recovery.js` if it needs the phone. It gets its arguments and a context, and returns what it prints or its exit status.
 
 ### Add a project
 

@@ -1,8 +1,8 @@
 // The tape measure on the timeline. The page pulls its blade, which is plain HTML with the
 // dates printed on it; this is the case that pays it out, and the hook at the other end.
-import * as T from "./three.js?v=1";
-import { Assembly, C, Q, box, cyl, extrude, round, shape, smooth, tone, torus, travel, tube } from "./kit.js?v=1";
-import { canvasTex, wrap } from "./story.js?v=1";
+import * as T from "./three.js?v=2";
+import { Assembly, C, Q, box, cyl, extrude, round, shape, smooth, tone, torus, travel, tube } from "./kit.js?v=2";
+import { canvasTex, wrap } from "./story.js?v=2";
 
 const M = { metal: 1, rough: 0.28 }, BLADE = "#ffc62b";
 

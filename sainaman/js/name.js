@@ -1,7 +1,7 @@
 // The name. Each letter is a case with a lid, and every one is packed with parts.
-import * as T from "./three.js?v=1";
-import { GLYPHS } from "./glyphs.js?v=1";
-import { Assembly, C, clamp, comp, extrude, rng, shape, smooth, tube } from "./kit.js?v=1";
+import * as T from "./three.js?v=2";
+import { GLYPHS } from "./glyphs.js?v=2";
+import { Assembly, C, clamp, comp, extrude, rng, shape, smooth, tube } from "./kit.js?v=2";
 
 const DEEP = 0.36, WALL = 0.036, EDGE = 0.03; // how deep a case is, how thick its walls are, and how far the lid's edge is rounded
 

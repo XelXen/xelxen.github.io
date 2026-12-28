@@ -8,19 +8,27 @@
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#ffb81c">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffb81c'/%3E%3Cpath d='M14 40 50 40 50 50 14 50Z' fill='%23a8740a'/%3E%3Cpath d='M14 32 50 32 50 42 14 42Z' fill='%232445c8'/%3E%3Ccircle cx='24' cy='32' r='5' fill='%23e5322d'/%3E%3Ccircle cx='38' cy='31' r='6' fill='%2300858f'/%3E%3Crect x='12' y='11' width='40' height='9' rx='3' fill='%2317120c' transform='rotate(-14 32 15)'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="canonical" href="https://xelxen.github.io/sainaman/">
 <meta property="og:title" content="Sainaman Vig">
-<meta property="og:description" content="Everything here comes apart.">
+<meta property="og:description" content="I study computer science at Penn State and build operating systems, programming languages, and apps. Everything on this page comes apart.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://xelxen.github.io/sainaman/">
+<meta property="og:image" content="https://xelxen.github.io/sainaman/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The name Sainaman Vig in yellow 3D letters. Their lids are open, and there are electronic parts inside.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400..900&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1">
 <script>
   // The page works as plain HTML. With WebGL it becomes a table of things you can open.
   document.documentElement.className = "js" + (document.createElement("canvas").getContext("webgl2") ? " has-3d" : "");
 </script>
-<link rel="modulepreload" href="js/three.js">
-<script type="module" src="js/main.js" onerror="document.documentElement.classList.remove('has-3d')"></script>
+<link rel="modulepreload" href="js/three.js?v=1">
+<script type="module" src="js/main.js?v=1" onerror="document.documentElement.classList.remove('has-3d')"></script>
 </head>
 <body>
 <a class="skip" href="#work">Skip to the work</a>
@@ -28,6 +36,7 @@
   <nav aria-label="On this page">
     <a href="#story">Story</a>
     <a href="#work">Work</a>
+    <a href="#timeline">Timeline</a>
     <a href="#paper">On paper</a>
     <a href="#hi">Say hi</a>
   </nav>
@@ -50,7 +59,7 @@
   </section>
 
   <div id="story">
-  <section class="ch" data-model="car" style="--paper:#ff5a36">
+  <section class="ch" id="car" data-model="car" style="--paper:#ff5a36">
     <div class="ch__pin">
       <div class="slot"></div>
       <div class="words">
@@ -62,7 +71,7 @@
     </div>
   </section>
 
-  <section class="ch ch--flip ch--dark" data-model="deal" style="--paper:#221f5c">
+  <section class="ch ch--flip ch--dark" id="deal" data-model="deal" style="--paper:#221f5c">
     <div class="ch__pin">
       <div class="slot"></div>
       <div class="words">
@@ -80,11 +89,11 @@
     </div>
   </section>
 
-  <section class="ch" data-model="bin" style="--paper:#2ec48d">
+  <section class="ch" id="bin" data-model="bin" style="--paper:#2ec48d">
     <div class="ch__pin">
       <div class="slot"></div>
       <div class="words">
-        <h2>By 2018 I knew “coding”, so I built a smart dustbin</h2>
+        <h2>By 10 years old, I knew “coding”, so I built a smart dustbin</h2>
         <p>I know. Not the example to open with. Then a fingerprint door lock, and a lot more after that.</p>
         <div class="prints">
           <figure><img src="kid-dustbin.jpg" width="600" height="960" loading="lazy" alt="The original smart dustbin, with an ultrasonic sensor and an Arduino wired to its lid"><figcaption>The real dustbin</figcaption></figure>
@@ -95,7 +104,7 @@
     </div>
   </section>
 
-  <section class="ch ch--flip" data-model="phone" style="--paper:#59b7ff">
+  <section class="ch ch--flip" id="phone" data-model="phone" style="--paper:#59b7ff">
     <div class="ch__pin">
       <div class="slot"></div>
       <div class="words">
@@ -106,13 +115,14 @@
           <button type="button" data-do="up">Volume up</button>
           <button type="button" data-do="down">Volume down</button>
           <button type="button" data-do="power">Power</button>
-          <output id="phone-out" aria-live="polite"></output>
+          <button type="button" data-do="fresh" hidden>Start over</button>
+          <output id="phone-out" aria-live="polite">This recovery works. Tap the phone, and try to break it.</output>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="ch ch--wide" data-model="studio" style="--paper:#ff8fbb">
+  <section class="ch ch--wide" id="studio" data-model="studio" style="--paper:#ff8fbb">
     <div class="ch__pin">
       <div class="slot"></div>
       <div class="words">
@@ -124,7 +134,7 @@
     </div>
   </section>
 
-  <section class="ch ch--flip ch--dark" data-model="blackbox" style="--paper:#0b0b0d">
+  <section class="ch ch--flip ch--dark" id="blackbox" data-model="blackbox" style="--paper:#0b0b0d">
     <div class="ch__pin">
       <div class="slot"></div>
       <div class="words">
@@ -221,13 +231,13 @@
               </ul>
             </div>
           </li>
-          <li class="thing" id="crisp" data-tags="Go">
+          <li class="thing" id="crisp" data-tags="Go Rust">
             <div class="slot" data-thing="crisp"></div>
             <h4><button type="button">Crisp</button></h4>
             <p class="thing__kind">A programming language</p>
             <div class="thing__more">
               <p>A small programming language with curly braces, arrays, first-class functions, and closures. I wrote the lexer, parser, and evaluator from scratch in Go, using only the standard library, and then all of it again in Rust for my own operating system. You can run it on the other site.</p>
-              <p class="thing__meta">Go.</p>
+              <p class="thing__meta">Go, and again in Rust.</p>
               <ul class="thing__links">
                 <li><a href="/#language">Run Crisp in your browser</a></li>
                 <li><a href="https://github.com/XelXen/crisp">Crisp on GitHub</a></li>
@@ -247,15 +257,17 @@
               </ul>
             </div>
           </li>
-          <li class="thing" id="foci" data-tags="Rust">
+          <li class="thing" id="foci" data-tags="Rust TypeScript">
             <div class="slot" data-thing="foci"></div>
             <h4><button type="button">foci</button></h4>
             <p class="thing__kind">It notices when you drift</p>
             <div class="thing__more">
-              <p>A focus companion for Windows. When you drift from what you meant to do, the edge of the screen starts to glow. It never blocks anything.</p>
-              <p class="thing__meta">Rust.</p>
+              <p>A focus companion for Windows. When you drift from what you meant to do, the edge of the screen starts to glow. It never blocks anything. Every block of work you finish hatches a creature into a living ocean.</p>
+              <p class="thing__meta">Rust, TypeScript.</p>
               <ul class="thing__links">
                 <li><a href="https://xelxen.github.io/foci/">The foci site</a></li>
+                <li><a href="https://www.youtube.com/watch?v=CNK-fPFpqjQ">Watch the film</a></li>
+                <li><a href="https://github.com/XelXen/foci">foci on GitHub</a></li>
               </ul>
             </div>
           </li>
@@ -271,13 +283,13 @@
               </ul>
             </div>
           </li>
-          <li class="thing" id="boot" data-tags="Python Android">
+          <li class="thing" id="boot" data-tags="Rust TypeScript Android">
             <div class="slot" data-thing="boot"></div>
             <h4><button type="button">BootAnimix</button></h4>
             <p class="thing__kind">Boot animations, your way</p>
             <div class="thing__more">
-              <p>A toolkit for building and customizing Android boot animations. 25 stars on GitHub.</p>
-              <p class="thing__meta">Python, Shell.</p>
+              <p>Make the animation your Android phone plays when it starts. Bring in frames or a video, see exactly how a phone will show it, and get a file you can flash. It began as scripts in 2022. Now it’s an app for Windows, macOS, and Linux, with a command line tool and a terminal editor beside it. 25 stars on GitHub.</p>
+              <p class="thing__meta">Rust, TypeScript, Svelte.</p>
               <ul class="thing__links">
                 <li><a href="https://github.com/BootAnimix">BootAnimix on GitHub</a></li>
               </ul>
@@ -291,6 +303,7 @@
               <p>A web app that indexes Penn State’s student communities, with search, filters, tags, and sharing.</p>
               <p class="thing__meta">Web.</p>
               <ul class="thing__links">
+                <li><a href="https://pscindex.github.io">Open PSCIndex</a></li>
                 <li><a href="https://github.com/PSCIndex">PSCIndex on GitHub</a></li>
               </ul>
             </div>
@@ -319,12 +332,12 @@
               </ul>
             </div>
           </li>
-          <li class="thing" id="recignize" data-tags="design">
+          <li class="thing" id="recignize" data-tags="design llm">
             <div class="slot" data-thing="recignize"></div>
             <h4><button type="button">Recignize</button></h4>
             <p class="thing__kind">An interface I designed</p>
             <div class="thing__more">
-              <p>An app project. I designed its interface.</p>
+              <p>An app that finds recipes for what you already have in the kitchen, with the help of language models. I designed its interface.</p>
               <p class="thing__meta">UI and UX design.</p>
               <ul class="thing__links">
                 <li><a href="https://github.com/Recignize/app">Recignize on GitHub</a></li>
@@ -418,14 +431,15 @@
               </ul>
             </div>
           </li>
-          <li class="thing" id="bliss" data-tags="Android">
+          <li class="thing" id="bliss" data-tags="Android design">
             <div class="slot" data-thing="bliss"></div>
             <h4><button type="button">BlissOS</button></h4>
-            <p class="thing__kind">Android on a PC</p>
+            <p class="thing__kind">Android on a PC, my logo on it</p>
             <div class="thing__more">
-              <p>Code contributions to the open-source Android-x86 project.</p>
-              <p class="thing__meta">Android.</p>
+              <p>I’m the lead designer of BlissOS, an open-source system that runs Android on a PC. I made its logo, a person standing between the petals of a lotus, and the wallpapers that go with it. I restyled its recovery to match.</p>
+              <p class="thing__meta">Lead designer.</p>
               <ul class="thing__links">
+                <li><a href="https://blog.blissos.org/asob-q2-2023">How they announced the logo</a></li>
                 <li><a href="https://github.com/BlissOS">BlissOS on GitHub</a></li>
               </ul>
             </div>
@@ -490,6 +504,266 @@
     </ul>
   </section>
 
+  <section class="time" id="timeline" style="--paper:#0c5a46">
+    <div class="time__head">
+      <h2>Everything, in order</h2>
+      <p>From the first toys I opened to what I’m building now.</p>
+    </div>
+    <div class="years">
+      <h3>As a kid</h3>
+      <ol>
+        <li data-model="car">
+          <div class="slot"></div>
+          <span class="when">Before 8</span>
+          <h4><a href="#car">Taking toys apart</a></h4>
+          <p>None of them survived.</p>
+        </li>
+        <li data-model="deal">
+          <div class="slot"></div>
+          <span class="when">8 years old</span>
+          <h4><a href="#deal">An Arduino and a deal</a></h4>
+          <p>A year of copy-pasted code for one LED.</p>
+        </li>
+        <li data-model="bin">
+          <div class="slot"></div>
+          <span class="when">10 years old</span>
+          <h4><a href="#bin">A smart dustbin</a></h4>
+          <p>Then a fingerprint door lock.</p>
+        </li>
+        <li data-model="rom">
+          <div class="slot"></div>
+          <span class="when">12 years old</span>
+          <h4><a href="#phone">Android rooting</a></h4>
+          <p>It led me to custom ROMs and recoveries.</p>
+        </li>
+      </ol>
+      <h3>2020</h3>
+      <ol>
+        <li data-model="faces">
+          <div class="slot"></div>
+          <time datetime="2020">2020</time>
+          <h4><a href="#faces">Face grouping</a></h4>
+          <p>Sorts a wedding’s photos by who is in them.</p>
+        </li>
+        <li data-model="wages">
+          <div class="slot"></div>
+          <span class="when">Later</span>
+          <h4><a href="#wages">Attendance and wages</a></h4>
+          <p>Saves the family studio two working days a month.</p>
+        </li>
+      </ol>
+      <h3>2021</h3>
+      <ol>
+        <li data-model="phone">
+          <div class="slot"></div>
+          <time datetime="2021-05">May 2021</time>
+          <h4><a href="#phone">A recovery for my phone</a></h4>
+          <p>My Redmi Note 6 Pro had none, so I built one.</p>
+        </li>
+        <li data-model="fox">
+          <div class="slot"></div>
+          <time datetime="2021-11">November 2021</time>
+          <h4><a href="#fox">OrangeFox Recovery</a></h4>
+          <p>I joined the team as a maintainer.</p>
+        </li>
+      </ol>
+      <h3>2022</h3>
+      <ol>
+        <li data-model="boot">
+          <div class="slot"></div>
+          <time datetime="2022-02">February 2022</time>
+          <h4><a href="#boot">BootAnimix</a></h4>
+          <p>Boot animations for Android, your way.</p>
+        </li>
+        <li data-model="libretube">
+          <div class="slot"></div>
+          <time datetime="2022-05">May 2022</time>
+          <h4><a href="#libretube">LibreTube</a></h4>
+          <p>I designed the icon. The app now has 13k+ stars.</p>
+        </li>
+      </ol>
+      <h3>2023</h3>
+      <ol>
+        <li data-model="superimage">
+          <div class="slot"></div>
+          <time datetime="2023-04">April 2023</time>
+          <h4><a href="#superimage">SuperImage</a></h4>
+          <p>I worked on its CI/CD.</p>
+        </li>
+        <li data-model="bliss">
+          <div class="slot"></div>
+          <time datetime="2023-05">May 2023</time>
+          <h4><a href="#bliss">BlissOS</a></h4>
+          <p>Android on a PC. I’m the lead designer and made its logo.</p>
+        </li>
+        <li data-model="common">
+          <div class="slot"></div>
+          <time datetime="2023-10">October 2023</time>
+          <h4><a href="#common">CommonUsers</a></h4>
+          <p>Finds who is in both Telegram groups.</p>
+        </li>
+      </ol>
+      <h3>2024</h3>
+      <ol>
+        <li data-model="gyro">
+          <div class="slot"></div>
+          <time datetime="2024-01">January 2024</time>
+          <h4><a href="#gyro">GyroHand</a></h4>
+          <p>A glove that steers. Second prize at state level.</p>
+        </li>
+        <li data-model="intern">
+          <div class="slot"></div>
+          <time datetime="2024-01">January 2024</time>
+          <h4><a href="#intern">Machine learning intern</a></h4>
+          <p>Computer vision at Videolytical, until September.</p>
+        </li>
+        <li data-model="giveaway">
+          <div class="slot"></div>
+          <time datetime="2024-02">February 2024</time>
+          <h4><a href="#giveaway">GiveawayBot</a></h4>
+          <p>Telegram giveaways for over 100,000 people.</p>
+        </li>
+        <li data-model="tgchan">
+          <div class="slot"></div>
+          <time datetime="2024-06">June 2024</time>
+          <h4><a href="#tgchan">TG-Chan</a></h4>
+          <p>A message board with no names.</p>
+        </li>
+      </ol>
+      <h3>2025</h3>
+      <ol>
+        <li data-model="school">
+          <div class="slot"></div>
+          <time datetime="2025-03">March 2025</time>
+          <h4>Finished school</h4>
+          <p>In Panipat, India.</p>
+        </li>
+        <li data-model="psc">
+          <div class="slot"></div>
+          <time datetime="2025-05">May 2025</time>
+          <h4><a href="#psc">PSCIndex</a></h4>
+          <p>All of Penn State’s communities, before I got there.</p>
+        </li>
+        <li data-model="bbos">
+          <div class="slot"></div>
+          <time datetime="2025-06">June 2025</time>
+          <h4><a href="#bbos">BlackBoldOS</a></h4>
+          <p>The first commit of my own operating system.</p>
+        </li>
+        <li data-model="recignize">
+          <div class="slot"></div>
+          <time datetime="2025-06">June 2025</time>
+          <h4><a href="#recignize">Recignize</a></h4>
+          <p>Recipes from what you have. I designed the interface.</p>
+        </li>
+        <li data-model="psu">
+          <div class="slot"></div>
+          <time datetime="2025-08">August 2025</time>
+          <h4><a href="#paper">Penn State</a></h4>
+          <p>Computer science, in the Schreyer Honors College.</p>
+        </li>
+        <li data-model="gdg">
+          <div class="slot"></div>
+          <time datetime="2025-08">August 2025</time>
+          <h4><a href="#gdg">GDG@PSU</a></h4>
+          <p>From freshman representative to technical lead.</p>
+        </li>
+        <li data-model="robox">
+          <div class="slot"></div>
+          <time datetime="2025-08">August 2025</time>
+          <h4><a href="#robox">RoboX</a></h4>
+          <p>A semester of robots that fight.</p>
+        </li>
+        <li data-model="devs">
+          <div class="slot"></div>
+          <time datetime="2025-08">August 2025</time>
+          <h4><a href="#devs">DevsPSU</a></h4>
+          <p>A semester of group software projects.</p>
+        </li>
+        <li data-model="crisp">
+          <div class="slot"></div>
+          <time datetime="2025-09">September 2025</time>
+          <h4><a href="#crisp">Crisp</a></h4>
+          <p>My own programming language.</p>
+        </li>
+        <li data-model="blip">
+          <div class="slot"></div>
+          <time datetime="2025-11">November 2025</time>
+          <h4><a href="#blip">BlipCode</a></h4>
+          <p>Better answers from the same model.</p>
+        </li>
+      </ol>
+      <h3>2026</h3>
+      <ol>
+        <li data-model="calc">
+          <div class="slot"></div>
+          <time datetime="2026-01">January 2026</time>
+          <h4><a href="#calc">Calculus II</a></h4>
+          <p>I ran weekly sessions as a learning assistant.</p>
+        </li>
+        <li data-model="aviation">
+          <div class="slot"></div>
+          <time datetime="2026-01">January 2026</time>
+          <h4><a href="#aviation">Aviation AI Club</a></h4>
+          <p>Technical lead for a semester.</p>
+        </li>
+        <li data-model="hack">
+          <div class="slot"></div>
+          <time datetime="2026-04">April 2026</time>
+          <h4><a href="#gdg">Solution Challenge hackathon</a></h4>
+          <p>I helped organize it and was a judge.</p>
+        </li>
+        <li data-model="bias">
+          <div class="slot"></div>
+          <time datetime="2026-05">May 2026</time>
+          <h4><a href="#bias">LLM bias study</a></h4>
+          <p>Does your university change what an AI tells you?</p>
+        </li>
+        <li data-model="colds">
+          <div class="slot"></div>
+          <time datetime="2026-05">May 2026</time>
+          <h4><a href="#colds">COLDs</a></h4>
+          <p>Research data from the documents nobody reads.</p>
+        </li>
+        <li data-model="doro">
+          <div class="slot"></div>
+          <time datetime="2026-10">October 2026</time>
+          <h4><a href="#doro">Doro</a></h4>
+          <p>Favors across campus, by our HackPSU team.</p>
+        </li>
+        <li data-model="mempass">
+          <div class="slot"></div>
+          <time datetime="2026-10">October 2026</time>
+          <h4><a href="#mempass">MemberPass</a></h4>
+          <p>A club you can tap into.</p>
+        </li>
+        <li data-model="adle">
+          <div class="slot"></div>
+          <time datetime="2026-11">November 2026</time>
+          <h4><a href="#adle">Adle</a></h4>
+          <p>An app that teaches.</p>
+        </li>
+        <li data-model="foci">
+          <div class="slot"></div>
+          <time datetime="2026-12">December 2026</time>
+          <h4><a href="#foci">foci</a></h4>
+          <p>It notices when you drift.</p>
+        </li>
+        <li data-model="pipeline">
+          <div class="slot"></div>
+          <span class="when">Now</span>
+          <h4><a href="#pipeline">Photo pipeline</a></h4>
+          <p>The one I’m still building, for the studio.</p>
+        </li>
+      </ol>
+      <div class="tape" aria-hidden="true">
+        <div class="slot slot--hook"></div>
+        <div class="slot slot--reel"></div>
+      </div>
+    </div>
+    <p class="time__end"><b>The rest is still rolled up.</b> Next mark: graduating, May 2028.</p>
+  </section>
+
   <section class="paper" id="paper" style="--paper:#f0f0ee">
     <h2>On paper</h2>
     <dl class="facts">
@@ -543,5 +817,11 @@
     <button type="button" data-close>Close</button>
   </div>
 </div>
+
+<div class="held" role="dialog" aria-modal="true" aria-label="The phone" hidden>
+  <div class="held__bar"><output aria-live="polite">This recovery works. Try to break it.</output><button type="button">Close</button></div>
+  <div class="held__glass"><canvas tabindex="0" role="application" aria-label="The phone’s screen"></canvas></div>
+</div>
+<input type="file" id="zip" accept=".zip,application/zip" aria-label="A zip to install on the phone" hidden>
 </body>
 </html>

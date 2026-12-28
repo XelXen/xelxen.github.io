@@ -19,6 +19,12 @@ Browsers can keep an old copy of a file for ten minutes after an update, and the
 sed -i 's/?v=5/?v=6/g' index.html zoom.js levels.js run/*.js
 ```
 
+The portfolio does the same with its own number:
+
+```sh
+sed -i 's/?v=1"/?v=2"/g' sainaman/index.html sainaman/js/*.js
+```
+
 ## Main site
 
 | File | Role |
@@ -79,18 +85,28 @@ The version in the text about the kernel in `index.html` has to be changed by ha
 | `sainaman/js/kit.js` | Shapes and parts, and `Assembly`, which moves many parts in one draw call |
 | `sainaman/js/name.js` | The name with opening letters |
 | `sainaman/js/story.js` | The six objects in the story |
-| `sainaman/js/things.js` | The small objects in the work grid |
+| `sainaman/js/recovery.js` | The recovery on the phone: its storage, what each function does, and every screen |
+| `sainaman/js/phone.js` | Using that phone: picking it up, its buttons, the keyboard, and full screen in a small window |
+| `sainaman/js/things.js` | The small objects in the work grid, and four that are only on the timeline |
+| `sainaman/js/tape.js` | The tape measure that rolls out the timeline |
 | `sainaman/js/glyphs.js` | Letter outlines from Rubik Black |
 | `sainaman/js/three.js` | three.js, cut down to what the page uses and minified |
+| `sainaman/share.jpg` | The picture that apps show with a link to the portfolio |
+| `sainaman/icon.png` | The icon on a phone's home screen |
 
 Without WebGL 2 or JavaScript, the portfolio is a plain page with the same text. With reduced motion turned on, objects open and close without animating.
+
+### The phone
+
+The recovery in the story works on a made-up phone. Its zips, apps, and files are at the top of `sainaman/js/recovery.js`, under "what is on it when it is new". Each zip there has an updater-script, and installing the zip runs it, so a new zip can do anything the functions in `F` can. A visitor's own zip is read in the browser and never sent anywhere.
 
 ### Add a project
 
 1. Add an `<li class="thing">` to `sainaman/index.html`, with a new `id` and its `data-tags`.
 2. Add a model with the same `id` at the end of `MAKE` in `sainaman/js/things.js`.
-3. Update the count in the "more things to open" heading.
-4. If it belongs on the main site, add a row to the table under Everything in `index.html`.
+3. Update the count in the "more things to open" heading, and in the description at the top of the file.
+4. Add an `<li>` to the timeline in the same file, at its date. `data-model` is the `id` from step 1, and the link points to it.
+5. If it belongs on the main site, add a row to the table under Everything in `index.html`.
 
 ## Older files
 

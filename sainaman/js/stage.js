@@ -1,7 +1,7 @@
 // One camera over one long table. Every model is pinned to an element on the page
 // (its slot), so the words stay ordinary HTML and the objects sit where the layout puts them.
-import * as T from "./three.js";
-import { studio } from "./kit.js";
+import * as T from "./three.js?v=1";
+import { studio } from "./kit.js?v=1";
 
 const FOV = 20, D = 24, HALF = Math.tan((FOV / 2) * T.MathUtils.DEG2RAD);
 
@@ -48,20 +48,21 @@ export function makeStage(canvas) {
     return ray.ray.intersectPlane(plane, out);
   };
   S.ray = (sx, sy) => { ndc.set((sx / S.W) * 2 - 1, 1 - (sy / S.H) * 2); ray.setFromCamera(ndc, camera); return ray; };
-  /** Fit a model's box (w across, d deep, h tall, standing on the table) into a rectangle on screen. */
-  S.place = (obj, r, size, { zoom = 1, left = false, lift = 0 } = {}) => {
+  /** Fit a model's box (w across, d deep, h tall, standing on the table) into a rectangle on screen.
+      lean: 1 for something that only fills the box from its lower front edge to its upper back edge. */
+  S.place = (obj, r, size, { zoom = 1, left = false, lift = 0, lean = 0 } = {}) => {
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     let s = (r.width / size.w / S.px) * 0.8, x = cx, y = cy;
     for (let i = 0; i < 4; i++) { // perspective: project the box, compare, correct
       const p = S.pick(x, y, 0); if (!p) return 0;
       const X = p.x, Z = p.z; let l = 1e9, t = 1e9, R = -1e9, b = -1e9;
       for (let k = 0; k < 8; k++) {
-        v.set(X + (k & 1 ? 0.5 : -0.5) * size.w * s, (lift + (k & 2 ? size.h : 0)) * s, Z + (k & 4 ? 0.5 : -0.5) * size.d * s).project(camera);
+        v.set(X + (k & 1 ? 0.5 : -0.5) * size.w * s, (lift + (k & 2 ? size.h : 0)) * s, Z + ((k & 4 ? 0.5 : -0.5) * (1 - lean) + (k & 2 ? -0.5 : 0.5) * lean) * size.d * s).project(camera);
         const sx = ((v.x + 1) / 2) * S.W, sy = ((1 - v.y) / 2) * S.H; l = Math.min(l, sx); R = Math.max(R, sx); t = Math.min(t, sy); b = Math.max(b, sy);
       }
       const k = Math.min(r.width / (R - l), r.height / (b - t)) * zoom;
       x += (left ? r.left + ((R - l) * k) / 2 : cx) - (l + R) / 2; y += cy - (t + b) / 2;
-      if (i === 3) { obj.position.set(X, lift * s, Z); obj.scale.setScalar(s); } else s *= k;
+      if (i < 3) s *= k; else if (S.pick(x, y, 0)) { obj.position.set(hit.x, lift * s, hit.z); obj.scale.setScalar(s); }
     }
     return s;
   };

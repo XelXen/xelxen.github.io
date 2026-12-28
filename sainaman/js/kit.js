@@ -1,6 +1,6 @@
 // The parts bin. Everything on this site is modelled here in code, out of a few
 // primitives, and every model knows how to come apart.
-import * as T from "./three.js";
+import * as T from "./three.js?v=1";
 
 export const V = (x, y, z) => new T.Vector3(x, y, z);
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -40,11 +40,23 @@ export const shape = (pts, holes = []) => {
   for (const h of holes) s.holes.push(new T.Path(h.map(([x, y]) => new T.Vector2(x, y))));
   return s;
 };
+/** A shape from the path of an SVG (M and C only), scaled by k around x, y and turned the right way up. */
+export const drawn = (d, k, x, y) => {
+  const s = new T.Shape();
+  for (const [, c, v] of d.matchAll(/([MC])([^MCZ]+)/g)) {
+    const n = v.trim().split(/[\s,]+/).map((q, i) => (i % 2 ? y - q : q - x) * k);
+    if (c === "M") s.moveTo(n[0], n[1]); else for (let i = 0; i < n.length; i += 6) s.bezierCurveTo(...n.slice(i, i + 6));
+  }
+  return s;
+};
 /** Extrude in +z, centred on z, with an optional bevel that stays inside the outline. */
 export const extrude = (s, depth, bevel = 0, seg = 2, curve = 14) => {
   const g = new T.ExtrudeGeometry(s, { depth: depth - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelOffset: -bevel, bevelThickness: bevel, bevelSegments: seg, curveSegments: curve });
   g.translate(0, 0, -depth / 2 + bevel);
-  return crease(g, 0.55);
+  // Only the edge is round. The two faces are flat, and shading them with the edge's normals shows their triangles.
+  const e = crease(g, 0.55), P = e.attributes.position, N = e.attributes.normal, on = (i) => (Math.abs(Math.abs(P.getZ(i)) - depth / 2) < 1e-5 ? Math.sign(P.getZ(i)) : 0);
+  for (let i = 0; i < P.count; i += 3) if (on(i) && on(i) === on(i + 1) && on(i) === on(i + 2)) for (let k = 0; k < 3; k++) N.setXYZ(i + k, 0, 0, on(i));
+  return e;
 };
 export const gear = (r, teeth, depth, hole = r * 0.22) => memo(`g${r},${teeth},${depth},${hole}`, () => {
   const p = [], d = (r * Math.PI) / teeth / 1.5, step = (Math.PI * 2) / teeth;
@@ -127,30 +139,35 @@ export class Assembly {
     const g = new T.BufferGeometry();
     for (const [k, a, s] of [["position", pos, 3], ["normal", nor, 3], ["color", col, 3], ["aM", aM, 3], ["aC", aC, 3], ["aD", aD, 3], ["aR", aR, 4], ["aS", aS, 3]]) g.setAttribute(k, new T.BufferAttribute(a, s));
     g.setIndex(new T.BufferAttribute(new Uint32Array(idx), 1));
-    const u = { uX: { value: 0 }, uS: { value: 0 }, uT: { value: 0 }, uGlow: { value: 1 } };
-    const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
-    mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, u);
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + AXIS + "\nvarying vec3 vM;")
-        .replace("#include <beginnormal_vertex>", "vec3 objectNormal = normal; vec3 placed = position; apart(placed, objectNormal); vM = aM;")
-        .replace("#include <begin_vertex>", "vec3 transformed = placed;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vM; uniform float uGlow;")
-        .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vM.y;")
-        .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vM.x;")
-        .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += vColor.rgb * vM.z * uGlow;");
-    };
-    mat.customProgramCacheKey = () => "assembly";
-    const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
-    depth.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, u);
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + AXIS).replace("#include <begin_vertex>", "vec3 transformed = position; vec3 unused = vec3(0.0, 1.0, 0.0); apart(transformed, unused);");
-    };
-    depth.customProgramCacheKey = () => "assembly-depth";
-    const mesh = new T.Mesh(g, mat);
-    mesh.customDepthMaterial = depth; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.u = u;
     this.items = null;
-    return mesh;
+    return dress(g);
   }
+}
+
+/** The mesh for an assembly's geometry, with dials of its own. Two meshes can share one geometry. */
+export function dress(g) {
+  const u = { uX: { value: 0 }, uS: { value: 0 }, uT: { value: 0 }, uGlow: { value: 1 } };
+  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + AXIS + "\nvarying vec3 vM;")
+      .replace("#include <beginnormal_vertex>", "vec3 objectNormal = normal; vec3 placed = position; apart(placed, objectNormal); vM = aM;")
+      .replace("#include <begin_vertex>", "vec3 transformed = placed;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vM; uniform float uGlow;")
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vM.y;")
+      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vM.x;")
+      .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += vColor.rgb * vM.z * uGlow;");
+  };
+  mat.customProgramCacheKey = () => "assembly";
+  const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
+  depth.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + AXIS).replace("#include <begin_vertex>", "vec3 transformed = position; vec3 unused = vec3(0.0, 1.0, 0.0); apart(transformed, unused);");
+  };
+  depth.customProgramCacheKey = () => "assembly-depth";
+  const mesh = new T.Mesh(g, mat);
+  mesh.customDepthMaterial = depth; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.u = u;
+  return mesh;
 }
 
 // ---------- components, sized for a unit of about 5 cm ----------
@@ -228,7 +245,7 @@ export const round = (pts, r = 0.1, n = 5) => pts.flatMap(([x, y], i) => {
   return Array.from({ length: n + 1 }, (_, j) => { const t = j / n, u = 1 - t; return [u * u * p[0] + 2 * u * t * x + t * t * q[0], u * u * p[1] + 2 * u * t * y + t * t * q[1]]; });
 });
 export const arc = (x, y, r, from, to, n = 12) => Array.from({ length: n + 1 }, (_, i) => { const t = from + ((to - from) * i) / n; return [x + Math.cos(t) * r, y + Math.sin(t) * r]; });
-export const rect = (w, h, r = 0.05) => round([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], r);
+export const rect = (w, h, r = 0.05, n) => round([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], r, n);
 /** An open-topped box standing on y = 0. */
 export const tub = (a, w, h, d, t, c, o) => {
   a.add(box(w, t, d, 0.012), c, { p: [0, t / 2, 0], ...o });

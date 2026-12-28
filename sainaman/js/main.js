@@ -1,11 +1,13 @@
 // Ties the page to the table: which object sits in which slot, how far apart it is,
 // and what happens when you poke it.
-import * as T from "./three.js";
-import { Assembly, C, clamp, comp, damp, mix, smooth, spring } from "./kit.js";
-import { makeStage } from "./stage.js";
-import { makeName } from "./name.js";
-import * as Story from "./story.js";
-import { makeThing } from "./things.js";
+import * as T from "./three.js?v=1";
+import { Assembly, C, clamp, comp, damp, mix, smooth, spring } from "./kit.js?v=1";
+import { makeStage } from "./stage.js?v=1";
+import { makeName } from "./name.js?v=1";
+import * as Story from "./story.js?v=1";
+import { makeThing, twin } from "./things.js?v=1";
+import * as Tape from "./tape.js?v=1";
+import { usePhone } from "./phone.js?v=1";
 
 const root = document.documentElement, $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 const calmQ = matchMedia("(prefers-reduced-motion: reduce)"), noHover = matchMedia("(hover: none)");
@@ -30,10 +32,15 @@ function start() {
   const things = $$(".thing").map((li) => ({ li, slot: $(".slot", li), id: li.id, title: $("button", li), m: null, x: 0, hot: false, k: 0, yaw: 0, spin: 0 }));
   const left = { slot: $("[data-left]"), m: null };
   const byId = Object.fromEntries(story.map((s) => [s.id, s]));
-  function build(o) {
+  const years = $(".years"), marks = $$("li", years).map(readMark), reel = { slot: $(".slot--reel"), tape: "measure", m: null, x: 0, hot: false, flip: false }, hook = { slot: $(".slot--hook"), tape: "hook", m: null };
+  function build(o, ahead = false) { // ahead of time: nothing on screen is waiting for it
     if (o.m) return;
     if (o.sec) { o.m = Story[o.id](paperOf(o.sec)); if (o.id === "deal") syncSwitches(o.m); if ("light" in o.m) o.m.light = lamp; }
-    else if (o.li) o.m = makeThing(o.id, "#f0f0ee");
+    else if (o.tape) o.m = Tape[o.tape]("#ff4f2e");
+    else if (o.mark) { // the same thing as in the grid or in the story, or one that is only here
+      const t = things.find((q) => q.id === o.mark), s = byId[o.mark]; if (t) { build(t, ahead); if (o.m) return; }
+      o.m = t ? twin(t.m) : s ? Story[s.id](paperOf(s.sec), false) : makeThing(o.mark, "#f0f0ee");
+    } else if (o.li) o.m = makeThing(o.id, "#f0f0ee");
     else {
       const a = new Assembly(77);
       a.at([-0.55, 0, 0.1], [0, 0.4, 0], () => comp.screw(a, 0.09)); a.at([-0.2, 0.05, -0.12], [Math.PI / 2 - 0.25, 0, 1], () => comp.screw(a, 0.09)); a.at([0.12, 0, 0.16], [0, 0, 0], () => comp.gear(a, 0.17, 13, C.sky)); a.at([0.5, 0, -0.08], [0, 0.5, 0], () => comp.resistor(a), 1.3); a.add(spring(0.05, 0.32, 7, 0.013), C.steel, { p: [0.62, 0.06, 0.2], q: [0, 0.5, Math.PI / 2], metal: 1, rough: 0.28 });
@@ -41,11 +48,15 @@ function start() {
     }
     o.m.obj.visible = false; o.m.obj.traverse((q) => { q.frustumCulled = false; }); S.scene.add(o.m.obj);
     if (o.m.turn) o.yaw0 = o.m.turn.rotation.y;
-    wake();
+    if (o.title) for (const q of marks) if (q.mark === o.id) build(q, ahead); // shares the shapes, so it costs next to nothing
+    if (!ahead) wake();
   }
-  const queue = [...story, ...things, left];
+  const queue = [...story, ...things, left, ...marks, reel, hook];
   const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 300 }) : (f) => setTimeout(f, 30);
-  function work1() { const o = queue.find((q) => !q.m); if (o) { build(o); idle(work1); } else S.warm(queue.map((q) => q.m.obj)); }
+  function work1(left) { // as many as fit before the browser wants its time back, but at least one
+    do { const o = queue.find((q) => !q.m); if (!o) return S.warm(queue.map((q) => q.m.obj)); build(o, true); } while (left?.timeRemaining() > 12);
+    idle(work1);
+  }
 
   // ---------- layout ----------
   function resize() { if (S.W === innerWidth && S.H === $("#table").clientHeight && H === innerHeight) return; if (S.W !== innerWidth || S.H !== $("#table").clientHeight) S.resize(); W = S.W; H = innerHeight; rowsKey = ""; wake(); }
@@ -95,10 +106,11 @@ function start() {
 
   // ---------- the story ----------
   const pinned = matchMedia("(min-width: 56rem) and (min-height: 36rem)");
-  const box = { w: 1, d: 1, h: 1 };
+  const box = { w: 1, d: 1, h: 1 }, rect = {};
   function stepStory(o, dt) {
     const r = o.slot.getBoundingClientRect(), vis = inView(r) && !(open && clear > 0.98);
     if (!o.m) { if (inView(r, 1)) build(o); else return false; }
+    if (o.use && (!vis || Math.abs(scrollY - o.at) > H * 0.3)) inHand.release(); // scrolling on puts the phone down
     const m = o.m; m.obj.visible = vis; if (!vis) { if (m.light) m.light.intensity = 0; return false; }
     const sr = o.sec.getBoundingClientRect();
     let enter, p, leave;
@@ -106,7 +118,7 @@ function start() {
     else { const cy = r.top + r.height / 2; enter = clamp((H - r.top) / (r.height * 1.15)); p = clamp((H * 0.74 - cy) / (H * 0.4)); leave = clamp((-r.top - r.height * 0.35) / (r.height * 0.6)); }
     o.p = p;
     const X = { car: smooth(0.1, 0.72, p), bin: smooth(0.42, 0.95, p), phone: smooth(0.25, 0.85, p), studio: smooth(0.42, 0.95, p), deal: 0, blackbox: 0 }[o.id];
-    let x = o.force ?? X, s = Math.max(1 - smooth(0.2, 0.96, enter), smooth(0.35, 1, leave));
+    let x = o.use ? 0 : o.force ?? X, s = Math.max(1 - smooth(0.2, 0.96, enter), smooth(0.35, 1, leave));
     if (calm) { x = x > 0.35 ? 1 : 0; s = 0; }
     o.want = x; if (o.id === "car") label(carBtn, x > 0.3 ? "Put it back together" : "Take it apart");
     o.x = calm ? x : damp(o.x, x, o.force === undefined ? 9 : 4, dt); if (Math.abs(o.x - x) < 0.0005) o.x = x;
@@ -115,13 +127,20 @@ function start() {
     if (o.id === "blackbox") m.go = smooth(0.0, 0.95, p);
     if (o.id === "bin") { const d = Math.hypot(pointer.x - r.left - r.width / 2, pointer.y - r.top - r.height / 2); m.near = (pointer.over && d < Math.min(r.width, r.height) * 0.42) || (noHover.matches && p > 0.1 && p < 0.35) ? 1 : 0; }
     const B = m.big ?? m, k = m.big ? smooth(0, 0.8, o.x) : 0; box.w = mix(m.w, B.w, k); box.d = mix(m.d, B.d, k); box.h = mix(m.h, B.h, k);
-    const g = pinned.matches ? 0.05 : 0.07;
-    S.place(m.obj, { left: r.left + r.width * g, top: r.top + r.height * g, width: r.width * (1 - 2 * g), height: r.height * (1 - 2 * g) }, box);
+    const g = pinned.matches ? 0.05 : 0.07; rect.left = r.left + r.width * g; rect.top = r.top + r.height * g; rect.width = r.width * (1 - 2 * g); rect.height = r.height * (1 - 2 * g);
     if (m.turn) { if (!o.held) { o.yaw += o.spin * dt; o.spin *= Math.exp(-3 * dt); } m.turn.rotation.y = o.yaw0 + o.yaw; }
-    const busy = m.update(dt, time, { calm, camera: S.camera });
+    let busy = false, lean = 0;
+    if (m.hold) { // the phone faces whoever uses it, as big as the window allows
+      const to = o.use ? 1 : 0, was = o.k ?? 0; o.k = calm ? to : damp(was, to, 7, dt); if (Math.abs(o.k - to) < 0.002) o.k = to; busy = o.k !== was;
+      const e = lean = smooth(0, 1, o.k), room = m.hold(e, S.el), tall = pinned.matches ? Math.min(H * 0.95, 940) : r.height * 0.98; for (const q of ["w", "d", "h"]) box[q] = mix(box[q], room[q], e);
+      rect.left = mix(rect.left, r.left, e); rect.width = mix(rect.width, r.width, e); rect.top = mix(rect.top, r.top + (r.height - tall) / 2, e); rect.height = mix(rect.height, tall, e); inHand.sync();
+    }
+    S.place(m.obj, rect, box, { lean });
+    busy = m.update(dt, time, { calm, camera: S.camera }) || busy;
     if (o.id === "blackbox" && m.turn == null) m.obj.rotation.y = -0.12;
     return busy || o.x !== x || Math.abs(o.spin) > 0.01 || (!calm && (o.x > 0.02 || s > 0));
   }
+  const inHand = usePhone({ S, ph: byId.phone, wake, pinned, noHover });
   // Drag to turn things.
   function draggable(slot, get) {
     let px = 0, moved = 0, t = 0;
@@ -144,11 +163,6 @@ function start() {
   byId.deal.tap = (x, y) => { const m = byId.deal.m; let best = -1, bd = Math.max(46, m.obj.scale.x * S.px * 0.24); m.switches.forEach((s, i) => { v3.copy(s.at); m.obj.localToWorld(v3).project(S.camera); const d = Math.hypot(((v3.x + 1) / 2) * S.W - x, ((1 - v3.y) / 2) * S.H - y); if (d < bd) { bd = d; best = i; } }); if (best >= 0) toggleSw(best); };
   const toss = (x, y) => { const o = byId.bin; if (!o.m) return; const p = S.pick(x, y, 0.2); if (p) { o.m.toss(p); wake(); } };
   $('[data-do="bin"]').addEventListener("click", () => { const r = byId.bin.slot.getBoundingClientRect(); toss(r.right - r.width * 0.12, r.bottom - r.height * 0.15); }); byId.bin.tap = toss;
-  const phoneOut = $("#phone-out"), say = () => { phoneOut.textContent = Story.MENU[byId.phone.m.sel]; wake(); };
-  $('[data-do="up"]').addEventListener("click", () => { byId.phone.m?.move(-1); say(); }); $('[data-do="down"]').addEventListener("click", () => { byId.phone.m?.move(1); say(); });
-  const power = () => { const m = byId.phone.m; if (!m) return; if (Story.MENU[m.sel] === "Reboot") { m.reboot(); phoneOut.textContent = "Rebooting"; } else phoneOut.textContent = `${Story.MENU[m.sel]}: this one is only a model. Reboot works.`; wake(); };
-  $('[data-do="power"]').addEventListener("click", power);
-  byId.phone.tap = (x, y) => { const m = byId.phone.m, h = S.ray(x, y).intersectObject(m.screen)[0], i = h ? m.itemAt(h.uv) : -1; if (i >= 0) { m.pick(i); power(); } };
   const sortBtn = $('[data-do="sort"]'), toggleSort = () => { const o = byId.studio, now = o.m?.sort ? 0 : 1; o.sort = now; wake(); };
   sortBtn.addEventListener("click", toggleSort); byId.studio.tap = toggleSort;
   const boxOut = $("#box-out"), tries = ["It doesn’t open.", "No screws, either.", "Still no.", "You can only ask it things."]; let tried = 0;
@@ -168,9 +182,10 @@ function start() {
     o.title.addEventListener("focus", () => { o.focus = o.title.matches(":focus-visible"); wake(); }); o.title.addEventListener("blur", () => { o.focus = false; wake(); });
     o.li.addEventListener("click", () => show(o)); // the button inside brings the keyboard along
   }
-  const rect = {};
+  const seat = (q, f) => ({ left: q.left + (q.width * (1 - f)) / 2, top: q.top + q.height * (1 - f) * 0.62, width: q.width * f, height: q.height * f });
   function stepThing(o, dt) {
-    const r = o.slot.getBoundingClientRect(), big = open === o || o.k > 0.001;
+    if (open !== o && o.k <= 0.001) o.from = null;
+    const r = (o.from ?? o).slot.getBoundingClientRect(), big = open === o || o.k > 0.001;
     const vis = big || (inView(r, 0.1) && !(open && clear > 0.98));
     if (!o.m) { if (vis || inView(r, 0.8)) build(o); else return false; }
     const m = o.m; m.obj.visible = vis; if (!vis) { o.x = 0; return false; }
@@ -178,30 +193,32 @@ function start() {
     const mid = Math.abs(r.top + r.height * 0.6 - H * 0.5) < r.height * 0.55, want = open === o ? (o.k > 0.6 && !o.closed ? 1 : 0) : open ? 0 : o.hot || o.focus ? 0.92 : picks.size ? (o.match ? 0.8 : 0) : noHover.matches && mid ? 0.85 : 0;
     o.x = calm ? want : damp(o.x, want, open === o ? 4.5 : 7, dt); if (Math.abs(o.x - want) < 0.0005) o.x = want;
     m.u.uX.value = o.x; m.u.uT.value = time; const s = big ? 0 : clear; m.u.uS.value = s;
-    let q = r, f = 0.74;
-    if (o.k > 0) { const t = sheet.querySelector(".slot").getBoundingClientRect(); if (t.width) o.home = { left: t.left, top: t.top, width: t.width, height: t.height }; const h = o.home; rect.left = mix(r.left, h.left, o.k); rect.top = mix(r.top, h.top, o.k); rect.width = mix(r.width, h.width, o.k); rect.height = mix(r.height, h.height, o.k); q = rect; f = mix(0.74, W < 896 ? 0.52 : 0.5, o.k); }
-    S.place(m.obj, { left: q.left + (q.width * (1 - f)) / 2, top: q.top + q.height * (1 - f) * mix(0.62, 0.62, o.k), width: q.width * f, height: q.height * f }, m);
+    let q = r, f = o.from ? SIZE : 0.74;
+    if (o.k > 0) { const t = sheet.querySelector(".slot").getBoundingClientRect(); if (t.width) o.home = { left: t.left, top: t.top, width: t.width, height: t.height }; const h = o.home; rect.left = mix(r.left, h.left, o.k); rect.top = mix(r.top, h.top, o.k); rect.width = mix(r.width, h.width, o.k); rect.height = mix(r.height, h.height, o.k); q = rect; f = mix(f, W < 896 ? 0.52 : 0.5, o.k); }
+    S.place(m.obj, seat(q, f), m);
     if (!o.held) { o.yaw += o.spin * dt; o.spin *= Math.exp(-2.5 * dt); if (open !== o) o.yaw = damp(o.yaw, 0, 6, dt); }
     m.obj.rotation.y = m.yaw + o.yaw + (calm ? 0 : Math.sin(time * 0.5) * 0.22 * o.k);
     return o.x !== want || o.k !== kt || (!calm && o.x > 0.02);
   }
 
   // One thing, opened: the table clears and the object comes forward and apart.
-  let backTo = null;
   const words = $(".sheet__words"), title = $("#sheet-title"), body = $(".sheet__body");
   function fill(o) { title.textContent = o.title.textContent; body.replaceChildren(...$(".thing__more", o.li).cloneNode(true).childNodes); words.scrollTop = 0; words.style.animation = "none"; void words.offsetWidth; words.style.animation = ""; }
-  function show(o) {
-    build(o); if (!open) backTo = o.title; open = o; o.closed = false; o.hot = o.focus = false; o.yaw = o.spin = 0;
+  function show(o, from = null) { // from: the mark on the timeline it was opened at, if it was
+    build(o); open = o; o.from = from; o.closed = false; o.hot = o.focus = false; o.yaw = o.spin = 0;
     const gutter = innerWidth - root.clientWidth; root.style.paddingRight = gutter ? gutter + "px" : "";
     fill(o); sheet.hidden = false; root.classList.add("is-open"); title.focus({ preventScroll: true }); history.replaceState(null, "", "#" + o.id); wake();
   }
   function shut() {
-    if (!open) return; const o = open; open = null; sheet.hidden = true; root.classList.remove("is-open"); root.style.paddingRight = ""; history.replaceState(null, "", "#work");
-    const r = o.li.getBoundingClientRect(); if (r.top < 0 || r.bottom > H) o.li.scrollIntoView({ block: "center", behavior: "instant" });
-    (backTo && o.title === backTo ? backTo : o.title).focus({ preventScroll: true }); o.focus = false; wake();
+    if (!open) return; const o = open; open = null; sheet.hidden = true; root.classList.remove("is-open"); root.style.paddingRight = ""; history.replaceState(null, "", o.from ? "#timeline" : "#work");
+    const at = o.from ?? o, r = at.li.getBoundingClientRect(); if (r.top < 0 || r.bottom > H) at.li.scrollIntoView({ block: "center", behavior: "instant" });
+    (at.link ?? at.title).focus({ preventScroll: true }); at.focus = false; wake();
   }
   $("[data-close]").addEventListener("click", shut);
-  $$("[data-go]").forEach((b) => b.addEventListener("click", () => { const i = things.indexOf(open); show(things[(i + +b.dataset.go + things.length) % things.length]); }));
+  $$("[data-go]").forEach((b) => b.addEventListener("click", () => {
+    const from = open.from, list = from ? marks.filter((q) => q === from || (q.thing && q.thing !== open)) : things, o = list.at((list.indexOf(from ?? open) + +b.dataset.go) % list.length);
+    from ? show(o.thing, o) : show(o);
+  }));
   draggable($(".slot", sheet), () => open); things.forEach((o) => { o.tap = () => { o.closed = !o.closed; }; });
   addEventListener("keydown", (e) => {
     if (!open) return;
@@ -209,6 +226,60 @@ function start() {
     else if (e.key === "ArrowRight" || e.key === "ArrowLeft") $(`[data-go="${e.key === "ArrowRight" ? 1 : -1}"]`).click();
     else if (e.key === "Tab") { const f = $$("a, button", sheet), a = document.activeElement; if (e.shiftKey ? a === f[0] || a === title : a === f.at(-1)) { e.preventDefault(); (e.shiftKey ? f.at(-1) : f[0]).focus(); } }
   });
+
+  // ---------- the timeline ----------
+  function readMark(li, i) {
+    const link = $("a", li), when = $("time, .when", li), text = when.textContent, [num] = text.match(/\d+/) ?? [], dated = when.dateTime, year = li.parentElement.previousElementSibling.textContent;
+    // What is printed on the tape, and what the case shows when it is this far out.
+    const print = document.createElement("span"); print.className = "mark"; print.ariaHidden = "true"; li.append(print);
+    print.innerHTML = `<span>${dated ? (dated.length > 4 ? `<b>${text.slice(0, 3)}</b>` : "") : num ? text.replace(num, "<b>$&</b>") : `<b>${text}</b>`}</span>`;
+    const says = num && !dated ? [num, /before/i.test(text) ? "before" : "age"] : [/^\d+$/.test(year) ? year : "", dated?.length > 4 ? text.split(" ")[0] : dated ? "year" : text.toLowerCase()];
+    li.classList.toggle("is-left", i % 2 === 0);
+    const o = { li, link, says, mark: li.dataset.model, slot: $(".slot", li), thing: things.find((q) => link?.hash === "#" + q.id), m: null, x: 0, s: 1, on: false, past: false, hot: false, focus: false };
+    li.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") { o.hot = true; wake(); } }); li.addEventListener("pointerleave", () => { o.hot = false; wake(); });
+    if (link) {
+      link.addEventListener("focus", () => { o.focus = link.matches(":focus-visible"); wake(); }); link.addEventListener("blur", () => { o.focus = false; wake(); });
+      li.addEventListener("click", (e) => { if (!e.target.closest("a")) link.click(); });
+      if (o.thing) link.addEventListener("click", (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); show(o.thing, o); });
+    }
+    return o;
+  }
+  reel.slot.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") { reel.hot = true; wake(); } }); reel.slot.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") { reel.hot = reel.flip = false; wake(); } });
+  reel.slot.addEventListener("click", () => { reel.flip = !reel.flip; wake(); });
+  const SIZE = 0.84; // how much of its slot an object on the timeline takes up
+  function stepMark(o, dt, edge) {
+    const r = o.slot.getBoundingClientRect(), near = inView(r, 0.1); o.past = calm || r.top + r.height / 2 < edge;
+    const on = o.past || o.focus; if (on !== o.on) { o.on = on; o.li.classList.toggle("is-out", on); }
+    if (!o.m) { if (inView(r, 0.8)) build(o); else return false; }
+    // Everything arrives in parts, and is put together when its date comes out of the case.
+    const m = o.m, to = on ? 0 : 1; o.s = calm || !near ? to : damp(o.s, to, on ? 4 : 8, dt); if (Math.abs(o.s - to) < 0.002) o.s = to;
+    m.obj.visible = near && o.s < 1 && clear < 0.98 && !(o.thing?.from === o && o.thing.id === o.mark); if (!m.obj.visible) { o.x = 0; return false; }
+    const hot = !open && (o.hot || o.focus), want = hot && !("near" in m) ? 0.92 : 0; o.x = calm ? want : damp(o.x, want, 7, dt); if (Math.abs(o.x - want) < 0.0005) o.x = want;
+    m.u.uX.value = o.x; m.u.uS.value = Math.max(o.s, clear); m.u.uT.value = time;
+    if ("near" in m) m.near = hot ? 1 : 0; // the dustbin only opens its lid
+    if (m.set) for (let i = 0; i < 3; i++) m.set(i, hot || i < 2);
+    const B = m.big ?? m, k = m.big ? smooth(0, 0.8, o.x) : 0; box.w = mix(m.w, B.w, k); box.d = mix(m.d, B.d, k); box.h = mix(m.h, B.h, k);
+    S.place(m.obj, seat(r, SIZE), box);
+    const busy = m.update?.(dt, time, { calm, camera: S.camera });
+    return busy || o.x !== want || o.s !== to || (!calm && o.x > 0.02);
+  }
+  let tapeOn = false;
+  function stepTape(dt) {
+    const all = years.getBoundingClientRect(), near = inView(all, 0.8);
+    if (!near) { if (tapeOn) for (const o of [...marks, reel, hook]) if (o.m) o.m.obj.visible = false; tapeOn = false; return false; }
+    tapeOn = true; build(reel); build(hook);
+    const q = reel.slot.getBoundingClientRect(), m = reel.m, h = hook.slot.getBoundingClientRect(); let alive = false, at = marks[0];
+    for (const o of marks) { alive = stepMark(o, dt, q.top + q.height * 0.12) || alive; if (o.past) at = o; }
+    m.say(...at.says);
+    // At the end of the tape, the case opens and shows what is left on the roll.
+    const end = q.bottom > all.bottom - 2 && q.bottom < H * 0.94, want = !open && (reel.hot || end) !== reel.flip ? 1 : 0;
+    reel.x = calm ? want : damp(reel.x, want, 5, dt); if (Math.abs(reel.x - want) < 0.0005) reel.x = want;
+    m.obj.visible = inView(q, 0.2) && clear < 0.98; m.u.uX.value = reel.x; m.u.uS.value = clear; m.u.uT.value = time;
+    if (m.obj.visible) { S.place(m.obj, q, m); m.update(time); }
+    hook.m.obj.visible = inView(h, 0.1) && clear < 0.98; hook.m.u.uS.value = clear; if (hook.m.obj.visible) S.place(hook.m.obj, h, hook.m);
+    return alive || reel.x !== want || (!calm && reel.x > 0.02);
+  }
+  const live = () => years.classList.toggle("is-live", !calm); live(); calmQ.addEventListener("change", live);
 
   function stepLeft() {
     const r = left.slot.getBoundingClientRect(), vis = inView(r, 0.1) && !open; if (!left.m) return false; left.m.obj.visible = vis; if (!vis) return false;
@@ -219,7 +290,7 @@ function start() {
   function frame(now) {
     requestAnimationFrame(frame);
     const before = last, dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (document.hidden) return;
+    if (document.hidden || inHand.frame(dt, calm)) return;
     if (!calm) time += dt;
     const ct = open ? 1 : 0, was = clear; clear = calm ? ct : clamp(clear + Math.sign(ct - clear) * dt * 2.3); if (Math.abs(clear - ct) < 0.01) clear = ct;
     // Look down on the name, and across at everything else.
@@ -230,9 +301,10 @@ function start() {
     alive = stepName(dt) || alive;
     for (const o of story) alive = stepStory(o, dt) || alive;
     for (const o of things) alive = stepThing(o, dt) || alive;
+    alive = stepTape(dt) || alive;
     const extra = stepLeft();
     // With nothing on the table, clear it once and leave it alone.
-    const any = name.group.visible || extra || story.some((o) => o.m?.obj.visible) || things.some((o) => o.m?.obj.visible);
+    const any = name.group.visible || extra || story.some((o) => o.m?.obj.visible) || things.some((o) => o.m?.obj.visible) || (tapeOn && [reel, hook, ...marks].some((o) => o.m?.obj.visible));
     if (any ? alive : !blank) { S.render(); if (any && wasDrawn) S.pace(now - before); wasDrawn = true; } else wasDrawn = false;
     blank = !any;
   }

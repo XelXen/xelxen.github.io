@@ -7,8 +7,8 @@
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; background: var(--gold); }
 body { margin: 0; color: var(--ink); font: 400 1.0625rem/1.55 Rubik, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-h1, h2, h3, h4, p, ul, dl, dd, figure { margin: 0; padding: 0; }
-ul { list-style: none; }
+h1, h2, h3, h4, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
 img { display: block; max-width: 100%; height: auto; }
 h1, h2, h3 { font-weight: 900; line-height: 1; letter-spacing: -0.025em; text-wrap: balance; }
 p { text-wrap: pretty; }
@@ -32,7 +32,7 @@ section { background: var(--paper); color: var(--fg, var(--ink)); }
 .has-3d #table { display: block; position: fixed; z-index: 1; inset: 0; width: 100vw; height: 100vh; height: 100lvh; pointer-events: none; }
 .slot { display: none; }
 .has-3d .slot { display: block; }
-.words, .hero__words, .work__head, .things h4, .thing__kind, .group h3, .paper > *, .hi__words, .left p, .hi footer { position: relative; z-index: 2; }
+.words, .hero__words, .work__head, .time__head, .time__end, .things h4, .thing__kind, .group h3, .paper > *, .hi__words, .left p, .hi footer { position: relative; z-index: 2; }
 
 /* ---------- the name ---------- */
 
@@ -63,12 +63,14 @@ section { background: var(--paper); color: var(--fg, var(--ink)); }
 .words p + p { margin-top: 0.85em; }
 .ctl { display: none; }
 .has-3d .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 1.5rem !important; font-weight: 600; }
-.ctl button, .sheet__nav button { min-height: 2.9rem; padding: 0.55rem 1.1rem; border: 0; border-radius: 0.8rem; background: var(--fg, var(--ink)); color: var(--paper); font-weight: 700; transition: transform 0.25s var(--ease); }
+.ctl button, .sheet__nav button, .held button { min-height: 2.9rem; padding: 0.55rem 1.1rem; border: 0; border-radius: 0.8rem; background: var(--fg, var(--ink)); color: var(--paper); font-weight: 700; transition: transform 0.25s var(--ease); }
 .ctl button:hover, .sheet__nav button:hover { transform: translateY(-2px); }
 .ctl button:active, .sheet__nav button:active { transform: translateY(1px); }
 .switches button { min-width: 4.4rem; background: none; color: var(--fg); box-shadow: inset 0 0 0 3px var(--c); }
 .switches button[aria-checked="true"] { background: var(--c); color: var(--ink); }
 .switches output { margin-left: 0.4rem; }
+#phone-out { flex-basis: 100%; min-height: 4.65em; text-wrap: balance; }
+#phone .slot:focus-visible { outline: none; } /* the phone turns around, that is easier to see */
 .prints { display: flex; gap: 1rem; margin-top: 1.6rem; }
 .prints figure { width: 8.4rem; }
 .prints img { border: 0.4rem solid #fff; border-radius: 0.2rem; }
@@ -92,13 +94,29 @@ section { background: var(--paper); color: var(--fg, var(--ink)); }
   .has-3d .ch .slot { height: 84svh; margin: 0 0 0 calc(var(--pad) * -0.5); }
   .has-3d .ch--flip .ch__pin { grid-template-columns: 5fr 7fr; }
   .has-3d .ch--flip .slot { order: 2; margin: 0 calc(var(--pad) * -0.5) 0 0; }
+  /* The words stay beside their object, so in a low window they are smaller. */
+  .has-3d .words { font-size: clamp(0.9375rem, 2.6svh, clamp(1.0625rem, 1.28vw, 1.35rem)); }
+  .has-3d .words h2 { font-size: clamp(1.8rem, 7.5svh, clamp(2.1rem, 3.7vw, 3.7rem)); }
 }
+
+/* The phone's screen on yours, when yours is too small to use the one in the picture. */
+.held { --paper: #59b7ff; position: fixed; z-index: 6; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--paper); }
+.held[hidden] { display: none; }
+.held__bar { display: flex; align-items: center; justify-content: space-between; gap: 0.9rem; min-height: 4.4rem; padding: 0.4rem 0.7rem 0.4rem 1rem; font-size: 0.875rem; font-weight: 500; line-height: 1.3; }
+.held__glass { position: relative; overflow: hidden; background: #000; }
+.held canvas { position: absolute; inset: 0; margin: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.held canvas:focus-visible { outline: none; border-radius: 0; }
+@media (orientation: landscape) and (max-height: 30rem) {
+  .held { grid-template: minmax(0, 1fr) / 12rem minmax(0, 1fr); }
+  .held__bar { flex-direction: column; align-items: flex-start; padding: 1rem; }
+}
+.is-held { overflow: hidden; overscroll-behavior: none; }
 
 /* ---------- the work ---------- */
 
 .work { padding: clamp(5rem, 14vh, 9rem) var(--pad) 4rem; }
-.work__head h2, .paper h2 { font-size: clamp(2.6rem, 7.2vw, 7rem); letter-spacing: -0.04em; }
-.work__head > p { margin-top: 0.8rem; font-size: 1.25rem; }
+.work__head h2, .time__head h2, .paper h2 { font-size: clamp(2.6rem, 7.2vw, 7rem); letter-spacing: -0.04em; }
+.work__head > p, .time__head > p { margin-top: 0.8rem; font-size: 1.25rem; }
 .chips { display: none; }
 .has-3d .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 1.6rem; font-weight: 600; }
 .chips button { min-height: 2.6rem; padding: 0.4rem 0.95rem; border: 0; border-radius: 0.75rem; background: #fff; font-weight: 700; box-shadow: 0 1px 0 #cfcfca; transition: transform 0.25s var(--ease); }
@@ -151,6 +169,88 @@ section { background: var(--paper); color: var(--fg, var(--ink)); }
 /* The canvas is above the sheet, so the sheet's words need to be above the canvas. */
 .is-open .sheet { z-index: auto; }
 
+/* ---------- the timeline ---------- */
+
+.time { --fg: #fff; position: relative; padding: clamp(5rem, 14vh, 9rem) var(--pad) 5rem; }
+.years h3 { margin: 3rem 0 1rem; font-size: 1.7rem; }
+.years li { display: grid; grid-template-columns: 9.5rem 1fr; column-gap: 1.5rem; margin-top: 1.1rem; }
+.years time, .when { grid-row: span 2; font-weight: 600; }
+.years h4 { font-size: 1.2rem; font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; }
+.time__end { margin-top: 3rem; font-weight: 600; }
+.time__end b { display: none; }
+.tape { display: none; }
+@media (max-width: 30rem) { .years li { grid-template-columns: 1fr; } .years time, .when { grid-row: auto; } }
+
+/* A tape measure. The blade is as long as the list. The case sticks to the window and covers
+   what is not out yet, so scrolling pulls the tape. Everything along it is a number of ticks. */
+.has-3d .time { --tick: 0.8125rem; --tape: 3.625rem; --reel: calc(var(--tape) * 2.35); --x: 0.4rem; --gap: 1.7rem; --thing: 5.9rem; }
+.has-3d .years { position: relative; margin-top: 4rem; padding: calc(var(--tick) * 5) 0 calc(var(--reel) + var(--tick) * 8); }
+.has-3d .years::before {
+  --line: linear-gradient(var(--ink) 2px, transparent 0);
+  content: ""; position: absolute; left: var(--x); top: 0; bottom: calc(var(--reel) / 2); width: var(--tape); border-radius: 0.15rem; box-shadow: 0.25rem 0.3rem 0.6rem rgb(0 0 0 / 0.28);
+  background:
+    var(--line) 0 0 / 12% var(--tick) repeat-y, var(--line) 100% 0 / 12% var(--tick) repeat-y,
+    var(--line) 0 0 / 21% calc(var(--tick) * 5) repeat-y, var(--line) 100% 0 / 21% calc(var(--tick) * 5) repeat-y,
+    linear-gradient(to right, rgb(120 70 0 / 0.35), transparent 24%, rgb(255 255 255 / 0.4) 50%, transparent 76%, rgb(120 70 0 / 0.4)), #ffc62b;
+}
+.has-3d .years h3 { position: relative; display: grid; place-items: center; width: var(--tape); height: calc(var(--tick) * 5); margin: 0 0 0 var(--x); background: linear-gradient(var(--ink), var(--ink)) center / 100% 66% no-repeat; color: #ffc62b; font-size: 1.2rem; }
+.has-3d .years h3:first-child { font-size: 0.82rem; }
+
+.has-3d .years li { position: relative; grid-template: "o t" minmax(0, 1fr) "o p" minmax(0, 1fr) / var(--thing) minmax(0, 1fr); column-gap: 0.7rem; height: calc(var(--tick) * 10); margin: 0 0 0 calc(var(--x) + var(--tape)); padding-left: var(--gap); }
+.has-3d .years li:has(a) { cursor: pointer; }
+.has-3d .years li .slot { grid-area: o; align-self: center; height: var(--thing); }
+.has-3d .years h4 { grid-area: t; z-index: 2; align-self: end; padding-bottom: 0.2rem; }
+.has-3d .years p { grid-area: p; z-index: 2; font-size: 0.95rem; line-height: 1.35; }
+.has-3d .years h4 a { text-decoration: none; scroll-margin-block: 4rem 38svh; }
+.has-3d .years li:hover h4 a, .has-3d .years h4 a:focus-visible { text-decoration: underline; }
+.has-3d .years time, .has-3d .when { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* The date as it is printed on the tape, and the line that leads from there to what happened. */
+.mark { position: absolute; top: 50%; right: 100%; width: var(--tape); padding-top: 0.4rem; border-top: 3px solid var(--ink); color: var(--ink); font-size: 0.62rem; font-weight: 600; line-height: 1; text-align: center; }
+.mark b { display: block; font-size: 1.05rem; font-weight: 800; }
+.has-3d .years li::before { content: ""; position: absolute; left: 0; top: 50%; width: calc(var(--gap) - 0.3rem); height: 1px; background: rgb(255 255 255 / 0.55); transform-origin: left; transition: transform 0.4s var(--ease); }
+.is-live h4, .is-live p { transition: opacity 0.4s, transform 0.6s var(--ease); }
+.is-live li:not(.is-out) { pointer-events: none; }
+.is-live li:not(.is-out)::before { transform: scaleX(0); }
+.is-live li:not(.is-out) :is(h4, p) { opacity: 0; transform: translateX(-1.5rem); }
+
+.has-3d .tape { display: block; position: absolute; left: var(--x); top: 0; bottom: 0; width: var(--tape); pointer-events: none; clip-path: inset(-50vh -100vw 0); }
+.has-3d .slot--hook { position: absolute; left: -8%; top: calc(var(--tape) * -0.34); width: 116%; height: calc(var(--tape) * 0.6); }
+.has-3d .slot--reel { position: sticky; top: calc(96svh - var(--reel)); width: 206%; height: var(--reel); margin-left: -53%; pointer-events: auto; cursor: pointer; }
+.slot--reel::after { content: ""; position: absolute; top: 50%; left: calc(50% - var(--tape) / 2 - 1rem); width: calc(var(--tape) + 2rem); height: 120vh; background: var(--paper); pointer-events: none; }
+.has-3d .time__end { margin-top: 1.5rem; font-size: 1.1rem; }
+.has-3d .time__end b { display: block; margin-bottom: 0.4rem; font-size: 1.9rem; font-weight: 900; line-height: 1.05; letter-spacing: -0.025em; }
+
+@media (max-width: 23.5rem) { .has-3d .time { --x: 0px; --gap: 1.35rem; --thing: 4.9rem; } .has-3d .years h4 { font-size: 1.1rem; } }
+@media (min-width: 40rem) {
+  .has-3d .time { --tape: 5rem; --gap: 3.4rem; --thing: 8.5rem; }
+  .has-3d .years h3 { font-size: 1.6rem; }
+  .has-3d .years h3:first-child { font-size: 1.1rem; }
+  .has-3d .years li { column-gap: 1.2rem; }
+  .has-3d .years h4 { font-size: 1.45rem; letter-spacing: -0.015em; }
+  .has-3d .years p { max-width: 21rem; font-size: 1.0625rem; }
+  .mark { padding-top: 0.5rem; font-size: 0.8rem; }
+  .mark b { font-size: 1.4rem; }
+}
+/* With room on both sides, the tape goes down the middle. */
+@media (min-width: 60rem) {
+  .has-3d .time { --tick: 0.6875rem; --tape: 6.5rem; --x: calc(50% - var(--tape) / 2); --gap: clamp(3rem, 4.9vw, 4.4rem); --thing: clamp(8.5rem, 11.8vw, 10.6rem); }
+  .has-3d .years { padding-bottom: calc(var(--reel) + var(--tick) * 10); }
+  .has-3d .years h3 { font-size: 2rem; }
+  .has-3d .years h3:first-child { font-size: 1.3rem; }
+  .has-3d .years li { width: calc(50% - var(--tape) / 2); margin-left: auto; }
+  .has-3d .years li.is-left { margin-left: 0; padding: 0 var(--gap) 0 0; grid-template: "t o" minmax(0, 1fr) "p o" minmax(0, 1fr) / minmax(0, 1fr) var(--thing); text-align: right; }
+  .is-left p { justify-self: end; }
+  .is-left .mark { right: auto; left: 100%; }
+  .has-3d .years li.is-left::before { left: auto; right: 0; transform-origin: right; }
+  .is-live li.is-left:not(.is-out) :is(h4, p) { transform: translateX(1.5rem); }
+  .has-3d .time { padding-bottom: calc(var(--reel) * 0.5); } /* room for the shadows of the open case */
+  .has-3d .time__end { position: absolute; left: calc(50% + max(var(--tape) * 2.75, var(--tape) / 2 + var(--gap) + var(--thing) + 1.2rem)); right: var(--pad); bottom: calc(var(--reel) * 0.92); max-width: 19rem; margin: 0; }
+  .has-3d .time__end b { font-size: 2.2rem; }
+}
+@media (min-width: 100rem) { .has-3d .time { --tick: 0.8125rem; --tape: 7.75rem; --gap: 5rem; --thing: 12rem; } }
+@media (prefers-reduced-motion: reduce) { .has-3d .slot--reel { position: absolute; top: auto; bottom: 0; } }
+
 /* ---------- on paper ---------- */
 
 .paper { padding: 4rem var(--pad) 7rem; }
@@ -181,7 +281,8 @@ section { background: var(--paper); color: var(--fg, var(--ink)); }
   .top { font-size: 0.95rem; }
   .top nav { gap: 1rem; }
 }
-@media (max-width: 30rem) { .top nav a:first-child, .top nav a:nth-child(3) { display: none; } }
+@media (max-width: 36rem) { .top nav a:first-child, .top nav a:nth-child(4) { display: none; } }
+@media (max-width: 23.5rem) { .top nav a:nth-child(3) { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

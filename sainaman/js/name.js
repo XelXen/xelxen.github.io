@@ -1,18 +1,35 @@
 // The name. Each letter is a case with a lid, and every one is packed with parts.
-import * as T from "./three.js";
-import { GLYPHS } from "./glyphs.js";
-import { Assembly, C, clamp, comp, extrude, rng, shape, smooth, tube } from "./kit.js";
+import * as T from "./three.js?v=1";
+import { GLYPHS } from "./glyphs.js?v=1";
+import { Assembly, C, clamp, comp, extrude, rng, shape, smooth, tube } from "./kit.js?v=1";
 
-const DEEP = 0.36, WALL = 0.036;
+const DEEP = 0.36, WALL = 0.036, EDGE = 0.03; // how deep a case is, how thick its walls are, and how far the lid's edge is rounded
 
-// Shrink an outline by moving each point along its normal.
+/**
+ * A closed, counter-clockwise outline moved in by d, or out if d is negative. Every side shifts in
+ * parallel, so a wall stays as thick in a sharp corner as anywhere else: moving the points instead made
+ * it so thin there that its two rounded rims crossed, and a flat sheet closed the gaps in N, M and A.
+ * Corners that open up turn round, and sides that shrink to nothing are dropped.
+ */
 function inset(pts, d) {
-  const n = pts.length;
-  return pts.map(([x, y], i) => {
-    const [ax, ay] = pts[(i - 1 + n) % n], [bx, by] = pts[(i + 1) % n], l = Math.hypot(bx - ax, by - ay) || 1;
-    return [x + ((by - ay) / l) * d, y - ((bx - ax) / l) * d];
+  const n = pts.length, way = pts.map(([x, y], i) => { const [u, v] = pts[(i + 1) % n]; return Math.atan2(v - y, u - x); });
+  const sides = pts.flatMap(([x, y], i) => {
+    const w = way[i] - way[(i || n) - 1], turn = Math.atan2(Math.sin(w), Math.cos(w)), k = turn * d < 0 ? Math.ceil(Math.abs(turn) / 0.35) : 1;
+    return Array.from({ length: k }, (_, j) => { const t = way[i] - (turn * (k - 1 - j)) / k, a = Math.cos(t), b = Math.sin(t); return { x: x - b * d, y: y + a * d, a, b }; });
   });
+  for (;;) {
+    const m = sides.length, at = sides.map((s, i) => { // where each side meets the one before it
+      const o = sides[(i || m) - 1], c = o.a * s.b - o.b * s.a, t = ((s.x - o.x) * s.b - (s.y - o.y) * s.a) / c;
+      return Math.abs(c) < 1e-6 ? [s.x, s.y] : [o.x + o.a * t, o.y + o.b * t];
+    });
+    let gone = -1, least = 0.002;
+    sides.forEach((s, i) => { const [u, v] = at[(i + 1) % m], l = (u - at[i][0]) * s.a + (v - at[i][1]) * s.b; if (l < least) { least = l; gone = i; } });
+    if (gone < 0) return at;
+    sides.splice(gone, 1);
+  }
 }
+/** The same outline with every outer corner at least as round as r, so that an edge of that width goes around it without folding over. */
+const soften = (p, r) => inset(inset(p, r), -r);
 const area = (p) => p.reduce((s, [x, y], i) => { const [a, b] = p[(i + 1) % p.length]; return s + x * b - a * y; }, 0) / 2;
 const inside = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [u, v] = p[j]; if (b > y !== v > y && x < ((u - a) * (y - b)) / (v - b) + a) c = !c; } return c; };
 
@@ -43,16 +60,15 @@ export function makeName(shell) {
   const shellHex = "#" + new T.Color(shell).getHexString();
   const built = {};
   for (const ch of new Set(word)) {
-    const g = GLYPHS[ch], outer = g.c.map((p) => (area(p) < 0 ? p.slice().reverse() : p)); // counter-clockwise
-    const main = outer.reduce((a, b) => (Math.abs(area(b)) > Math.abs(area(a)) ? b : a)), holes = outer.filter((p) => p !== main);
-    // The outline turns left, so "right of travel" is outside: negative moves the wall in.
-    const inner = inset(main, -WALL), innerHoles = holes.map((h) => inset(h, WALL)), deep = inset(main, -WALL - 0.008), deepHoles = holes.map((h) => inset(h, WALL + 0.008));
+    const g = GLYPHS[ch], [first, ...holes] = g.c.map((p) => (area(p) < 0 ? p.slice().reverse() : p)).sort((a, b) => area(b) - area(a)); // counter-clockwise, the outside first
+    const main = soften(first, EDGE + 0.004);
+    const inner = inset(main, WALL), innerHoles = holes.map((h) => inset(h, -WALL)), deep = inset(main, WALL + 0.008), deepHoles = holes.map((h) => inset(h, -WALL - 0.008));
     const cw = (p) => p.slice().reverse();
     built[ch] = {
       w: g.w, deep, deepHoles,
       back: extrude(shape(main, holes.map(cw)), 0.05, 0.012), floor: extrude(shape(inner, innerHoles.map(cw)), 0.02),
       walls: [extrude(shape(main, [cw(inner)]), DEEP, 0.008, 1), ...innerHoles.map((h, i) => extrude(shape(h, [cw(holes[i])]), DEEP, 0.008, 1))],
-      lid: extrude(shape(main, holes.map(cw)), 0.075, 0.03, 4),
+      lid: extrude(shape(main, holes.map(cw)), 0.075, EDGE, 4),
     };
   }
   // Lay everything out flat on the table: letter x is x, letter y is -z, up is up.
@@ -64,8 +80,8 @@ export function makeName(shell) {
       const up = (h) => [0, h, 0];
       a.part({ out: [0, -0.02, 0] }, () => { a.add(b.back, shellHex, { p: up(0.025), q: FLAT, rough: 0.5 }); for (const w of b.walls) a.add(w, shellHex, { p: up(DEEP / 2), q: FLAT, rough: 0.5 }); a.add(b.floor, pack.floor, { p: up(0.058), q: FLAT, rough: 0.6 }); });
       // Pack it like a suitcase: big things first, then fill the gaps.
-      const put = [], fits = (x, y, hw, hh) => {
-        for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [-1, 0], [1, 0], [0, 0]]) { const X = x + u * hw, Y = y + v * hh; if (!inside(b.deep, X, Y) || b.deepHoles.some((h) => inside(h, X, Y))) return false; }
+      const put = [], room = (x, y) => inside(b.deep, x, y) && !b.deepHoles.some((h) => inside(h, x, y)), fits = (x, y, hw, hh) => {
+        for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [-1, 0], [1, 0], [0, 0]]) if (!room(x + u * hw, y + v * hh)) return false;
         return !put.some((o) => Math.abs(o.x - x) < o.w + hw + 0.006 && Math.abs(o.y - y) < o.h + hh + 0.006);
       };
       const lay = (kinds, tries, size) => {
@@ -77,11 +93,12 @@ export function makeName(shell) {
         }
       };
       lay(pack.big, 500, 1); lay(pack.small, 1800, 0.95); lay(["led", "capS", "screw", "mar", "gearS"], 2600, 0.72);
-      // A couple of loose wires over the top.
-      for (let q = 0; q < 2 && put.length > 5; q++) {
-        const A = put[Math.floor(r() * put.length)], Z = put[Math.floor(r() * put.length)];
-        if (A === Z || Math.hypot(A.x - Z.x, A.y - Z.y) > 0.5 || !inside(b.deep, (A.x + Z.x) / 2, (A.y + Z.y) / 2)) continue;
-        a.part({ out: [0, 1.1, 0], spin: [0.4, 0.8, 0] }, () => a.add(tube([[A.x, 0.12, -A.y], [A.x, 0.25, -A.y], [(A.x + Z.x) / 2 + 0.04, 0.3, -(A.y + Z.y) / 2], [Z.x, 0.25, -Z.y], [Z.x, 0.12, -Z.y]], 0.013), [C.red, C.yellow, C.white, C.green][Math.floor(r() * 4)]));
+      // A couple of loose wires over the top, wherever there is no wall in between.
+      for (let q = 0, t = 0; q < 2 && t < 60; t++) {
+        const A = put[Math.floor(r() * put.length)], Z = put[Math.floor(r() * put.length)], M = { x: (A.x + Z.x) / 2 + 0.04, y: (A.y + Z.y) / 2 }, d = Math.hypot(A.x - Z.x, A.y - Z.y);
+        if (d < 0.12 || d > 0.5 || ![0, 0.2, 0.4, 0.6, 0.8, 1].every((k) => [A, Z].every((e) => room(e.x + (M.x - e.x) * k, e.y + (M.y - e.y) * k)))) continue;
+        a.part({ out: [0, 1.1, 0], spin: [0.4, 0.8, 0] }, () => a.add(tube([[A.x, 0.12, -A.y], [A.x, 0.25, -A.y], [M.x, 0.3, -M.y], [Z.x, 0.25, -Z.y], [Z.x, 0.12, -Z.y]], 0.013), [C.red, C.yellow, C.white, C.green][Math.floor(r() * 4)]));
+        q++;
       }
       return a.build({ dark: [0.05, DEEP * 0.85, 0.66] });
     })();

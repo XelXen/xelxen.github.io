@@ -1,11 +1,20 @@
 // Everything on the work table: one small object for each piece of work.
 // They all look alike until they come apart, because what matters is inside.
-import { Assembly, C, Q, arc, ball, box, comp, cyl, dome, extrude, gear, lathe, pcb, rect, rng, round, shape, spring, tone, torus, tub, tube } from "./kit.js";
+import { Assembly, C, Q, arc, ball, box, comp, cyl, dome, drawn, dress, extrude, gear, lathe, pcb, rect, rng, round, shape, spring, tone, torus, tub, tube } from "./kit.js?v=1";
 
 const M = { metal: 1, rough: 0.28 }, GLASS = { rough: 0.04, metal: 0.3 };
 const up = [0, 0, 0]; // no rotation
 
 // Each maker gets the assembly, the shell colour and a darker shell colour, and returns [w, d, h, yaw].
+// The five petals of the BlissOS logo, and which way each one points.
+const LOTUS = [
+  ["M620 1080C783 1060 937 984 1048 853C1159 722 1208 559 1199 396C1036 416 883 492 772 623C661 754 611 917 620 1080Z", 1, 0],
+  ["M580 1080C589 917 539 754 428 623C317 492 164 416 1 396C-8 559 41 722 152 853C263 984 417 1060 580 1080Z", -1, 0],
+  ["M716 347C686 286 647 230 600 180C553 230 514 286 484 348C530 395 569 449 600 509C631 449 670 395 716 347Z", 0, 1.1],
+  ["M230 432C237 365 254 298 281 235C412 301 520 407 583 544C578 557 572 570 567 583C550 630 539 677 533 724C510 682 483 642 451 604C389 530 313 473 230 432Z", -0.6, 0.8],
+  ["M970 432C963 365 946 298 919 235C773 309 655 433 596 594C574 654 561 716 558 777C577 823 591 871 600 920C620 807 669 698 749 604C811 530 887 473 970 432Z", 0.6, 0.8],
+];
+
 const MAKE = {
   // Two boxes that are the same in every way, except that one has a pennant on it.
   bias(a, S, D) {
@@ -158,7 +167,7 @@ const MAKE = {
   // A present.
   giveaway(a, S, D) {
     a.part({}, () => { tub(a, 1.0, 0.72, 1.0, 0.05, S); for (const [x, z, w, d] of [[0, 0.505, 0.16, 0.02], [0.505, 0, 0.02, 0.16]]) a.add(box(w, 0.7, d, 0.006), D, { p: [x, 0.36, z] }); });
-    a.part({ out: [-0.32, 1.1, -0.2], spin: [-0.35, 0.2, 0.45] }, () => { a.add(box(1.1, 0.18, 1.1, 0.03), S, { p: [0, 0.8, 0] }); a.add(box(0.16, 0.012, 1.11, 0.004), D, { p: [0, 0.893, 0] }); a.add(box(1.11, 0.012, 0.16, 0.004), D, { p: [0, 0.893, 0] }); for (const s of [-1, 1]) a.add(torus(0.15, 0.045, 30), D, { p: [s * 0.14, 0.99, 0], q: [0, 0, s * 0.5], s: [1, 0.72, 1] }); a.add(ball(0.07, 16), D, { p: [0, 0.94, 0] }); });
+    a.part({ out: [-0.32, 1.1, -0.2], spin: [-0.35, 0.2, 0.45] }, () => { a.add(box(1.1, 0.18, 1.1, 0.03), S, { p: [0, 0.8, 0] }); a.add(box(0.16, 0.012, 1.11, 0.001), D, { p: [0, 0.8855, 0] }); a.add(box(1.11, 0.012, 0.16, 0.001), D, { p: [0, 0.8855, 0] }); for (const s of [-1, 1]) a.add(torus(0.15, 0.045, 30), D, { p: [s * 0.14, 0.99, 0], q: [0, 0, s * 0.5], s: [1, 0.72, 1] }); a.add(ball(0.07, 16), D, { p: [0, 0.94, 0] }); });
     const r = rng(12), star = extrude(shape(Array.from({ length: 10 }, (_, i) => { const t = (i / 10) * Math.PI * 2 + Q, q = i % 2 ? 0.07 : 0.16; return [Math.cos(t) * q, Math.sin(t) * q]; })), 0.06, 0.015);
     for (let i = 0; i < 26; i++) { const c = [C.red, C.yellow, C.sky, C.pink, C.mint, C.purple, C.orange, C.blue][i % 8], x = (r() - 0.5) * 0.7, z = (r() - 0.5) * 0.7, y = 0.16 + r() * 0.42; a.part({ out: [x * 1.5, 0.3 + r() * 1.05, z * 1.5], spin: [r() * 4, r() * 4, r() * 4], late: r() * 0.45 }, () => { if (i % 3 === 0) a.add(star, c, { p: [x, y, z], q: [r(), r(), 0] }); else if (i % 3 === 1) a.add(ball(0.085, 16), c, { p: [x, y, z], rough: 0.15 }); else a.add(box(0.13, 0.13, 0.13, 0.02), c, { p: [x, y, z], q: [r(), r(), 0] }); }); }
     return [1.15, 1.15, 1.1, 0.5];
@@ -286,9 +295,12 @@ const MAKE = {
   bliss(a, S, D) {
     a.part({}, () => { a.add(box(0.98, 0.05, 0.56, 0.016), S, { p: [0, 0.045, 0] }); a.add(box(0.98, 1.18, 0.05, 0.016), S, { p: [0, 0.62, -0.26] }); a.add(box(0.05, 1.18, 0.56, 0.016), S, { p: [-0.47, 0.62, 0] }); for (const x of [-0.36, 0.36]) a.add(box(0.12, 0.04, 0.5, 0.012), D, { p: [x, 0.02, 0] }); });
     a.part({ out: [0, 0.55, -0.08] }, () => a.add(box(0.98, 0.05, 0.56, 0.016), S, { p: [0, 1.2, 0] })); a.part({ out: [0.42, 0, 0.05] }, () => { a.add(box(0.05, 1.18, 0.56, 0.016), S, { p: [0.47, 0.62, 0] }); for (let i = 0; i < 6; i++) a.add(box(0.012, 0.03, 0.4, 0.004), D, { p: [0.498, 0.3 + i * 0.07, 0] }); a.add(cyl(0.04, 0.02, { seg: 18 }), D, { p: [0.5, 1.0, 0], q: [0, 0, Q] }); });
-    a.part({ out: [-0.1, 0.05, 0.85], spin: [0.12, -0.25, 0] }, () => { a.add(box(0.98, 1.18, 0.04, 0.016), S, { p: [0, 0.62, 0.27] }); for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) a.add(cyl(0.022, 0.012, { seg: 10 }), D, { p: [-0.1 + i * 0.07, 0.66 + j * 0.07, 0.293], q: [Q, 0, 0] }); });
+    // On the front: the logo I made for it, a person between the petals of a lotus. The petals come off.
+    const petal = (d, t, z, c) => a.add(extrude(drawn(d, 0.00064, 600, 630), t, t / 4, 2, 20), c, { p: [0, 0.72, z] });
+    a.part({ out: [0.04, 0.12, 0.62], spin: [0.12, 0.2, 0] }, () => { a.add(box(0.98, 1.18, 0.04, 0.016), S, { p: [0, 0.62, 0.27] }); for (const [d] of LOTUS) petal(d, 0.02, 0.29, C.sky); a.add(cyl(0.03, 0.02, { seg: 18 }), D, { p: [0, 0.2, 0.293], q: [Q, 0, 0] }); });
+    LOTUS.forEach(([d, x, y], i) => a.part({ out: [0.1 + x * 0.27, 0.14 + y * 0.24, 0.8], spin: [-y * 0.3, x * 0.4, 0], late: 0.02 * i }, () => petal(d, 0.064, 0.302, D)));
     a.part({ out: [0, 0, 0.08], late: 0.05 }, () => a.at([-0.08, 0.72, -0.21], [Q, 0, 0], () => pcb(a, 0.7, 0.8, C.teal, 0.7))); [C.pink, C.yellow].forEach((c, i) => a.part({ out: [0.05 + i * 0.1, 0.1 + i * 0.1, 0.42 + i * 0.14], late: 0.1 }, () => a.add(box(0.66, 0.07, 0.26, 0.014), c, { p: [-0.1, 0.42 + i * 0.13, -0.04] }))); a.part({ out: [0.1, 0.28, 0.44], spin: [0, 0, 1.6], late: 0.15 }, () => { a.add(extrude(shape(rect(0.34, 0.34, 0.03), [arc(0, 0, 0.145, 0, Math.PI * 2, 26).slice(0, -1)]), 0.09), C.ink, { p: [-0.05, 0.92, -0.05] }); for (let i = 0; i < 7; i++) a.add(box(0.13, 0.06, 0.012, 0.004), C.sky, { p: [-0.05 + Math.cos(i * 0.8976) * 0.075, 0.92 + Math.sin(i * 0.8976) * 0.075, -0.05], q: [0.5, 0, i * 0.8976] }); a.add(cyl(0.035, 0.06, { seg: 16 }), C.ink, { p: [-0.05, 0.92, -0.04], q: [Q, 0, 0] }); }); a.part({ out: [0.12, 0, 0.36], late: 0.1 }, () => a.add(box(0.5, 0.22, 0.38, 0.02), C.orange, { p: [-0.18, 0.19, 0] }));
-    return [1.15, 0.72, 1.25, 0.5];
+    return [1.15, 0.72, 1.25, -0.42];
   },
   // A picture, pixel by pixel.
   superimage(a, S, D) {
@@ -299,6 +311,54 @@ const MAKE = {
     }); void D;
     return [1.35, 0.95, 1.25, -0.45];
   },
+
+  // ---------- only on the timeline ----------
+
+  // A ROM chip, the old kind with a window in it.
+  rom(a, S, D) {
+    const w = 1.56, d = 0.7;
+    a.part({}, () => a.add(box(w, 0.12, d, 0.03), S, { p: [0, 0.2, 0] }));
+    a.part({ out: [0, 0.92, -0.12], spin: [-0.3, 0, 0.12] }, () => { a.add(extrude(shape(rect(w, d, 0.04), [arc(0, 0, 0.2, 0, Math.PI * 2, 30).slice(0, -1)]), 0.12, 0.022, 2), S, { p: [0, 0.32, 0], q: [-Q, 0, 0] }); a.add(torus(0.205, 0.018, 34), D, { p: [0, 0.38, 0], q: [Q, 0, 0] }); a.add(cyl(0.2, 0.02, { seg: 32 }), "#a9c6ff", { p: [0, 0.345, 0], ...GLASS }); a.add(cyl(0.05, 0.012, { seg: 18 }), D, { p: [-0.64, 0.38, 0.2] }); });
+    for (const s of [-1, 1]) a.part({ out: [0, 0.02, s * 0.42], late: 0.1 }, () => { for (let i = 0; i < 9; i++) { const x = -0.64 + i * 0.16; a.add(box(0.07, 0.03, 0.18, 0.008), C.steel, { p: [x, 0.21, s * (d / 2 + 0.05)], ...M }); a.add(box(0.07, 0.21, 0.03, 0.008), C.steel, { p: [x, 0.11, s * (d / 2 + 0.13)], ...M }); } });
+    a.part({ out: [0, 0.34, 0.02], late: 0.1 }, () => { a.add(box(0.46, 0.03, 0.4, 0.008), C.brass, { p: [0, 0.27, 0], ...M }); a.add(box(0.34, 0.03, 0.3, 0.006), C.purple, { p: [0, 0.295, 0], rough: 0.12 }); for (const [x, z, u, v, c] of [[-0.09, -0.05, 0.12, 0.16, C.pink], [0.07, -0.08, 0.14, 0.08, C.sky], [0.07, 0.06, 0.14, 0.14, C.mint], [-0.09, 0.09, 0.12, 0.06, C.yellow]]) a.add(box(u, 0.012, v, 0.003), c, { p: [x, 0.313, z] }); });
+    for (let i = 0; i < 8; i++) { const s = i % 2 ? 1 : -1, x = -0.12 + Math.floor(i / 2) * 0.08; a.part({ out: [x * 0.6, 0.6, s * 0.14], late: 0.3 }, () => a.add(tube([[x, 0.31, s * 0.13], [x * 1.6, 0.37, s * 0.2], [x * 2.6, 0.27, s * 0.3]], 0.008), C.brass, M)); }
+    return [1.65, 1.02, 0.42, -0.45];
+  },
+  // A school bag.
+  school(a, S, D) {
+    const side = round([[-0.5, 0], [0.5, 0], [0.55, 0.7], [0.36, 1.16], [-0.36, 1.16], [-0.55, 0.7]], 0.16, 5), hollow = side.map(([x, y]) => [x * 0.88, 0.58 + (y - 0.58) * 0.9]);
+    a.part({}, () => { a.add(extrude(shape(side), 0.09, 0.04, 3), S, { p: [0, 0, -0.24] }); a.add(extrude(shape(side, [hollow]), 0.26, 0.02), S, { p: [0, 0, -0.1] }); for (const s of [-1, 1]) a.add(tube([[s * 0.26, 1.0, -0.26], [s * 0.34, 0.86, -0.42], [s * 0.36, 0.45, -0.44], [s * 0.36, 0.1, -0.28]], 0.045, 30), D); });
+    a.part({ out: [0, 0.04, 0.62], spin: [0.08, 0, 0] }, () => { a.add(extrude(shape(side, [hollow]), 0.22, 0.02), S, { p: [0, 0, 0.14] }); a.add(extrude(shape(side), 0.09, 0.04, 3), S, { p: [0, 0, 0.26] }); a.add(tube([[-0.13, 1.14, 0.04], [-0.12, 1.3, 0.04], [0.12, 1.3, 0.04], [0.13, 1.14, 0.04]], 0.032, 26), D); });
+    a.part({ out: [0, -0.02, 1.02], spin: [0.12, 0, 0] }, () => { a.add(box(0.76, 0.5, 0.17, 0.075), S, { p: [0, 0.34, 0.36] }); a.add(box(0.6, 0.022, 0.012, 0.004), D, { p: [0, 0.48, 0.446] }); a.add(box(0.035, 0.09, 0.02, 0.008), D, { p: [0.25, 0.44, 0.45] }); });
+    [[C.red, 0.78], [C.yellow, 0.7], [C.blue, 0.84]].forEach(([c, h], i) => a.part({ out: [(i - 1) * 0.52, 0.72 + (i % 2) * 0.34, 0.16 - i * 0.1], spin: [0.2, 0.3 - i * 0.3, (1 - i) * 0.35], late: 0.1 + i * 0.06 }, () => { const z = -0.12 + i * 0.12; a.add(box(0.62, h, 0.1, 0.012), c, { p: [0, 0.08 + h / 2, z] }); a.add(box(0.585, h - 0.05, 0.075, 0.006), C.white, { p: [0.025, 0.08 + h / 2, z] }); a.add(box(0.3, 0.09, 0.104, 0.006), C.white, { p: [0.02, 0.1 + h * 0.72, z] }); }));
+    [[C.green, -0.4], [C.orange, 0.38], [C.pink, 0.42]].forEach(([c, x], i) => a.part({ out: [x * 1.5, 1.0 + i * 0.16, 0.3], spin: [0.6 - i * 0.5, 0, -x * 1.4], late: 0.25 + i * 0.08 }, () => { const z = -0.06 + i * 0.09; a.add(cyl(0.032, 0.62, { seg: 6, bevel: 0.002 }), c, { p: [x, 0.42, z] }); a.add(cyl(0.032, 0.1, { top: 0.004, seg: 12, bevel: 0.001 }), "#f0c58c", { p: [x, 0.78, z] }); a.add(cyl(0.033, 0.05, { seg: 12, bevel: 0.004 }), C.steel, { p: [x, 0.1, z], ...M }); }));
+    a.part({ out: [-0.62, 0.36, 0.52], spin: [0.2, 0.4, 0.7], late: 0.3 }, () => { a.add(box(0.1, 0.86, 0.02, 0.004), C.mint, { p: [-0.3, 0.52, 0.17] }); for (let i = 0; i < 11; i++) a.add(box(i % 5 ? 0.03 : 0.055, 0.01, 0.024, 0.002), C.ink, { p: [-0.335 + (i % 5 ? 0 : 0.012), 0.14 + i * 0.076, 0.17] }); });
+    return [1.25, 1.0, 1.32, -0.5];
+  },
+  // A university.
+  psu(a, S, D) {
+    a.part({}, () => { [[1.72, 0.98], [1.62, 0.88], [1.52, 0.78]].forEach(([w, d], i) => a.add(box(w, 0.07, d, 0.012), S, { p: [0, 0.035 + i * 0.07, 0] })); });
+    a.part({ out: [0, 0.06, -0.46] }, () => { a.add(box(1.36, 0.52, 0.05, 0.012), S, { p: [0, 0.47, -0.29] }); for (const s of [-1, 1]) a.add(box(0.05, 0.52, 0.4, 0.012), S, { p: [s * 0.655, 0.47, -0.1] }); });
+    a.part({ out: [0, 0.03, 0.2], late: 0.05 }, () => { a.add(extrude(shape([[-0.68, 0], [0.68, 0], [0.68, 0.52], [-0.68, 0.52]], [[[-0.09, 0.02], [-0.09, 0.36], [0.09, 0.36], [0.09, 0.02]]]), 0.04, 0.006), S, { p: [0, 0.21, 0.12] }); a.add(box(0.2, 0.36, 0.02, 0.004), D, { p: [0, 0.4, 0.11] }); for (const x of [-0.5, -0.28, 0.28, 0.5]) a.add(box(0.11, 0.2, 0.02, 0.006), D, { p: [x, 0.5, 0.137] }); });
+    for (let i = 0; i < 6; i++) { const x = -0.65 + i * 0.26; a.part({ out: [(i - 2.5) * 0.1, 0.02, 0.56], spin: [0, 0, (i - 2.5) * 0.05], late: 0.05 + Math.abs(i - 2.5) * 0.05 }, () => { a.add(cyl(0.05, 0.5, { top: 0.042, seg: 18 }), S, { p: [x, 0.47, 0.3] }); for (const y of [0.225, 0.715]) a.add(box(0.13, 0.03, 0.13, 0.008), S, { p: [x, y, 0.3] }); }); }
+    a.part({ out: [0, 0.82, -0.02], spin: [0.06, 0, 0] }, () => { a.add(box(1.5, 0.08, 0.82, 0.014), S, { p: [0, 0.77, 0] }); a.add(extrude(shape([[-0.76, 0], [0.76, 0], [0, 0.3]]), 0.82, 0.014), S, { p: [0, 0.81, 0] }); a.add(cyl(0.075, 0.02, { seg: 24 }), D, { p: [0, 0.92, 0.415], q: [Q, 0, 0] }); });
+    a.part({ out: [0, 1.22, -0.05], spin: [0, 0.4, 0] }, () => { a.add(box(0.36, 0.34, 0.36, 0.014), S, { p: [0, 1.1, -0.05] }); a.add(cyl(0.1, 0.02, { seg: 24 }), D, { p: [0, 1.17, 0.136], q: [Q, 0, 0] }); for (const x of [-0.12, 0.12]) for (const z of [-0.17, 0.07]) a.add(cyl(0.025, 0.2, { seg: 10 }), S, { p: [x, 1.36, z] }); a.add(cyl(0.2, 0.04, { seg: 8, bevel: 0.006 }), S, { p: [0, 1.47, -0.05] }); });
+    a.part({ out: [0, 1.72, -0.05], late: 0.05 }, () => { a.add(dome(0.14, 0.17), S, { p: [0, 1.48, -0.05] }); a.add(ball(0.035, 12), D, { p: [0, 1.67, -0.05] }); }); a.part({ out: [0, 1.46, 0.02], spin: [0.5, 0, 0], late: 0.1 }, () => a.add(lathe([[0, 0.13], [0.05, 0.12], [0.06, 0.04], [0.085, 0], [0.07, 0], [0, 0.1]].reverse(), 20), C.brass, { p: [0, 1.3, -0.05], ...M }));
+    // Inside: two floors of rooms, in the school's blue and white.
+    const NAVY = "#1e407c", r = rng(9); for (let j = 0; j < 2; j++) for (let i = 0; i < 5; i++) a.part({ out: [(i - 2) * 0.08, 0.16 + j * 0.24 + (i % 2) * 0.05, 0.02], spin: [0, (r() - 0.5) * 0.4, 0], late: 0.15 + r() * 0.2 }, () => a.add(box(0.23, 0.2, 0.3, 0.02), (i + j) % 2 ? C.white : i === 2 ? C.sky : NAVY, { p: [-0.5 + i * 0.25, 0.32 + j * 0.23, -0.1] }));
+    return [1.8, 1.05, 1.68, -0.42];
+  },
+  // What a hackathon runs on.
+  hack(a, S, D) {
+    a.part({}, () => tub(a, 1.24, 0.15, 1.24, 0.03, S));
+    a.part({ out: [0, 0.3, -0.42], spin: [-0.12, 0, 0] }, () => a.at([0, 0.15, -0.6], [-1.05, 0, 0], () => { a.add(box(1.24, 0.03, 1.24, 0.012), S, { p: [0, 0.06, 0.61] }); for (const s of [-1, 1]) a.add(box(0.03, 0.1, 1.2, 0.01), S, { p: [s * 0.6, 0.01, 0.61] }); a.add(box(1.2, 0.1, 0.03, 0.01), S, { p: [0, 0.01, 1.2] }); a.add(torus(0.3, 0.022, 40), D, { p: [0, 0.078, 0.61], q: [Q, 0, 0] }); a.add(box(0.34, 0.012, 0.05, 0.004), D, { p: [0, 0.078, 0.61] }); }));
+    const n = 8, R = 0.54, r = rng(21), wedge = (q, b) => extrude(shape([[0.02, 0], ...arc(0, 0, q, -Math.PI / n + 0.02, Math.PI / n - 0.02, 8)]), b, 0.01, 1), crust = wedge(R, 0.05), cheese = wedge(R - 0.07, 0.03), rim = tube(arc(0, 0, R - 0.02, -Math.PI / n + 0.04, Math.PI / n - 0.04, 8).map(([x, y]) => [x, y, 0]), 0.042, 14);
+    for (let i = 0; i < n; i++) { const t = (i / n) * Math.PI * 2 + 0.2, hi = i % 3; a.part({ out: [Math.cos(t) * 0.42, 0.26 + hi * 0.3, -Math.sin(t) * 0.42 + 0.1], spin: [Math.sin(t) * 0.5, 0.4 - r() * 0.8, Math.cos(t) * 0.5], late: hi * 0.12 }, () => a.at([0, 0.07, 0], [0, t, 0], () => {
+      a.add(crust, "#d58f3f", { q: [-Q, 0, 0], rough: 0.8 }); a.add(rim, "#c57b2e", { p: [0, 0.02, 0], q: [-Q, 0, 0], rough: 0.8 }); a.add(cheese, C.yellow, { p: [0, 0.035, 0], q: [-Q, 0, 0], rough: 0.5 });
+      a.add(cyl(0.062, 0.02, { seg: 18, bevel: 0.006 }), C.red, { p: [0.36, 0.056, r() * 0.12 - 0.06] }); if (i % 2) a.add(cyl(0.05, 0.02, { seg: 18, bevel: 0.006 }), C.red, { p: [0.2, 0.056, 0.01] }); a.add(box(0.05, 0.014, 0.022, 0.005), C.green, { p: [0.27, 0.058, 0.07 - r() * 0.13], q: [0, r() * 3, 0] });
+    })); }
+    return [1.35, 1.5, 1.05, 0.42];
+  },
 };
 
 export const IDS = Object.keys(MAKE);
@@ -306,5 +366,10 @@ export function makeThing(id, shell) {
   const a = new Assembly(IDS.indexOf(id) * 13 + 7), [w, d, h, yaw] = MAKE[id](a, shell, tone(shell, 0.6)), mesh = a.build();
   mesh.rotation.y = yaw;
   return { id, obj: mesh, u: mesh.u, yaw, w, d, h };
+}
+/** The same thing in a second place on the page. */
+export function twin(m) {
+  const mesh = dress(m.obj.geometry); mesh.rotation.y = m.yaw;
+  return { ...m, obj: mesh, u: mesh.u };
 }
 void gear;

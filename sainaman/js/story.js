@@ -1,10 +1,11 @@
 // The six objects in the story, each one a small working thing.
 // Every maker returns { obj, w, d, h, size when apart, update(dt, time, state) }.
-import * as T from "./three.js";
-import { Assembly, C, Q, arc, ball, box, clamp, comp, cyl, damp, dome, extrude, lathe, mix, pcb, rect, rng, round, shape, smooth, spring, tone, torus, travel, tube } from "./kit.js";
+import * as T from "./three.js?v=1";
+import { Assembly, C, Q, arc, ball, box, clamp, comp, cyl, damp, dome, extrude, lathe, mix, pcb, rect, rng, round, shape, smooth, spring, tone, torus, travel, tube } from "./kit.js?v=1";
+import { TALL, W as WIDE, makeRecovery } from "./recovery.js?v=1";
 
-const wrap = (...meshes) => { const g = new T.Group(); g.add(...meshes); return g; };
-const canvasTex = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"); draw(x, w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.redraw = (f) => { f(x, w, h); t.needsUpdate = true; }; return t; };
+export const wrap = (...meshes) => { const g = new T.Group(); g.add(...meshes); return g; };
+export const canvasTex = (w, h, draw, how) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d", how); draw(x, w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.redraw = (f) => { f(x, w, h); t.needsUpdate = true; }; return t; };
 
 // ---------- before 8: the toy car ----------
 
@@ -102,7 +103,7 @@ export function deal(S) {
   return st;
 }
 
-// ---------- 2018: the smart dustbin ----------
+// ---------- age 10: the smart dustbin ----------
 
 export function bin(S) {
   const a = new Assembly(18), dk = tone(S, 0.6), H = 1.62;
@@ -142,40 +143,35 @@ export function bin(S) {
 
 // ---------- age 12: the phone ----------
 
-export const MENU = ["Install", "Wipe", "Backup", "Restore", "Mount", "Reboot"];
-export function phone(S) {
+export const os = makeRecovery(); let shown = null; // one phone, whether you see it in the story or on the timeline
+/** live: this is the one that gets used, and it keeps the recovery going. */
+export function phone(S, live = true) {
   const a = new Assembly(12), W = 1.2, H = 2.5, dk = tone(S, 0.62), up = (z) => [0, H / 2, z];
-  const step = 0.8, face = (w, h, r) => shape(rect(w, h, r));
+  const step = 0.8, face = (w, h, r) => shape(rect(w, h, r, 12));
   a.part({ out: [0, 0, -1.5 * step], late: 0.1 }, () => { a.add(extrude(face(W, H, 0.17), 0.07, 0.03, 3), S, { p: up(-0.06) }); a.add(extrude(face(0.24, 0.52, 0.11), 0.05, 0.02, 3), dk, { p: [0.4, 2.16, -0.11] }); for (const y of [2.29, 2.03]) a.add(cyl(0.075, 0.03, { seg: 24 }), "#14151a", { p: [0.4, y, -0.14], q: [Q, 0, 0], rough: 0.1 }); a.add(torus(0.13, 0.014, 32), dk, { p: [0, 1.95, -0.1] }); });
   a.part({ out: [0, 0, -0.55 * step], late: 0.05 }, () => { a.add(box(0.98, 1.2, 0.055, 0.03), "#23252d", { p: [0, 0.95, -0.02] }); a.add(box(0.9, 0.2, 0.004, 0.002), C.yellow, { p: [0, 1.36, 0.009] }); a.add(box(0.9, 0.5, 0.004, 0.002), "#3b3e4a", { p: [0, 0.8, 0.009] }); a.add(box(0.3, 0.12, 0.02, 0.006), C.orange, { p: [0.2, 1.6, -0.01] }); });
   a.part({ out: [0, 0, 0.2 * step] }, () => { a.at([0, 2.02, -0.03], [Q, 0, 0], () => pcb(a, 1.0, 0.72, "#0f8f5b"), [1, 0.3, 1]); });
   a.part({ out: [0, 0, 0.1 * step] }, () => { a.at([0, 0.16, -0.03], [Q, 0, 0], () => { a.add(box(1.0, 0.03, 0.2, 0.01), "#0f8f5b", { p: [0, 0.015, 0] }); comp.plug(a, 3, C.steel); a.at([0.32, 0, 0], [0, 0, 0], () => comp.chip(a, 0.18, 0.12, 4)); a.at([-0.33, 0.03, 0], [0, 0, 0], () => comp.motor(a, 0.05, 0.12)); }, [1, 0.45, 1]); });
   a.part({ out: [0.05, 0.12, 0.62 * step], spin: [0, 0.3, 0], late: 0.4 }, () => { for (const y of [2.29, 2.03]) { a.add(box(0.2, 0.2, 0.05, 0.015), C.ink, { p: [0.4, y, 0] }); a.add(cyl(0.07, 0.04, { seg: 20 }), "#2c56ff", { p: [0.4, y, 0.02], q: [Q, 0, 0], rough: 0.1 }); } });
-  a.part({ out: [0, 0, 1.05 * step], late: 0.1 }, () => { a.add(extrude(shape(rect(W, H, 0.17), [rect(W - 0.12, H - 0.12, 0.13)]), 0.09, 0.02, 2), dk, { p: up(0.01) }); a.add(box(0.03, 0.34, 0.04, 0.012), dk, { p: [W / 2 + 0.012, 1.75, 0] }); a.add(box(0.03, 0.18, 0.04, 0.012), dk, { p: [W / 2 + 0.012, 1.38, 0] }); });
+  a.part({ out: [0, 0, 1.05 * step], late: 0.1 }, () => { a.add(extrude(shape(rect(W, H, 0.17, 12), [rect(W - 0.12, H - 0.12, 0.13, 12)]), 0.09, 0.02, 2), dk, { p: up(0.01) }); a.add(box(0.03, 0.34, 0.04, 0.012), dk, { p: [W / 2 + 0.012, 1.75, 0] }); a.add(box(0.03, 0.18, 0.04, 0.012), dk, { p: [W / 2 + 0.012, 1.38, 0] }); });
   for (const [x, y] of [[-0.45, 2.36], [0.46, 1.72], [-0.45, 1.72], [-0.45, 0.24], [0.45, 0.24]]) a.part({ out: [x * 0.25, 0.08, 0.72 * step], spin: [0, 0, 3], late: 0.6 }, () => a.at([x, y, -0.03], [Q, 0, 0], () => comp.screw(a, 0.03)));
   const m = a.build(), glass = new T.Mesh(extrude(face(W - 0.02, H - 0.02, 0.165), 0.035, 0.014, 2), new T.MeshStandardMaterial({ color: "#0d0e12", roughness: 0.12 }));
   glass.position.set(0, H / 2, 0.06); glass.castShadow = true;
-  let sel = 0, boot = 0;
-  const draw = (x, w, h) => {
-    x.fillStyle = "#0d0e12"; x.fillRect(0, 0, w, h); x.textBaseline = "middle";
-    if (boot > 0) { x.textAlign = "center"; x.fillStyle = "#ff8a2b"; x.font = "900 96px Rubik, sans-serif"; x.fillText("tulip", w / 2, h * 0.45); x.fillStyle = "#2a2d36"; x.beginPath(); x.roundRect(w * 0.25, h * 0.55, w * 0.5, 10, 5); x.fill(); x.fillStyle = "#ff8a2b"; x.beginPath(); x.roundRect(w * 0.25, h * 0.55, w * 0.5 * clamp(1.05 - boot), 10, 5); x.fill(); return; }
-    x.textAlign = "left"; x.fillStyle = "#ff8a2b"; x.font = "500 26px Rubik, sans-serif"; x.fillText("tulip", 44, 118); x.fillStyle = "#fff"; x.font = "800 62px Rubik, sans-serif"; x.fillText("Recovery", 42, 178);
-    MENU.forEach((t, i) => { const y = 292 + i * 116; if (i === sel) { x.fillStyle = "#ff8a2b"; x.beginPath(); x.roundRect(28, y - 48, w - 56, 96, 22); x.fill(); } x.fillStyle = i === sel ? "#0d0e12" : "#dfe2ea"; x.font = `${i === sel ? 700 : 500} 40px Rubik, sans-serif`; x.fillText(t, 56, y + 2); });
-  };
-  const tex = canvasTex(512, 1080, draw);
-  const uvShape = new T.ShapeGeometry(shape(rect(W - 0.1, H - 0.1, 0.13)), 8), P = uvShape.attributes.position, U = uvShape.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i) / (W - 0.1) + 0.5, P.getY(i) / (H - 0.1) + 0.5);
-  const screen = new T.Mesh(uvShape, new T.MeshBasicMaterial({ map: tex, toneMapped: false })), front = wrap(glass, screen), lean = wrap(m, front), obj = wrap(lean);
+  // Its colours go to the page as they are. Converting them, or mixing them with what is behind, makes every new picture take several times longer.
+  const tex = (shown ??= canvasTex(WIDE * 2, TALL * 2, os.draw, { alpha: false })), shines = new T.MeshBasicMaterial({ map: tex, toneMapped: false }); tex.colorSpace = "";
+  shines.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <colorspace_fragment>", ""); };
+  const uvShape = new T.ShapeGeometry(face(W - 0.1, H - 0.1, 0.13)), P = uvShape.attributes.position, U = uvShape.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i) / (W - 0.1) + 0.5, P.getY(i) / (H - 0.1) + 0.5);
+  const screen = new T.Mesh(uvShape, shines), front = wrap(glass, screen), lean = wrap(m, front), obj = wrap(lean);
   screen.position.set(0, H / 2, 0.0795); lean.rotation.set(-0.42, 0.85, 0, "YXZ"); lean.position.set(0, 0.1, 0.45);
-  document.fonts?.ready.then(() => tex.redraw(draw));
+  document.fonts?.ready.then(os.redraw);
   const st = {
     obj, u: m.u, w: 1.9, d: 1.5, h: 2.35, big: { w: 3.5, d: 2.2, h: 2.2 }, turn: lean, yaw0: 0.85,
-    get sel() { return sel; }, screen,
-    itemAt(uv) { const i = Math.floor(((1 - uv.y) * 1080 - 234) / 116); return i >= 0 && i < MENU.length ? i : -1; },
-    move(d) { if (boot > 0) return; sel = (sel + d + MENU.length) % MENU.length; tex.redraw(draw); },
-    pick(i) { sel = i; tex.redraw(draw); }, reboot() { boot = 1; },
-    update(dt, t) {
+    screen, across: W - 0.1, up: H - 0.1,
+    /** k: how far it is in your hands, where it faces the camera, el above the table. Returns the room that takes. */
+    hold(k, el) { lean.rotation.x = mix(-0.42, -el, k); lean.rotation.y *= 1 - k; lean.position.set(0, mix(0.1, 0.05, k), mix(0.45, (H / 2) * Math.sin(el), k)); return { w: W + 0.06, d: H * Math.sin(el) + 0.08, h: H * Math.cos(el) + 0.08 }; },
+    update(dt, t, { calm } = {}) {
       const k = travel(m.u.uX.value, 0.2), s = m.u.uS.value; front.position.set(0, Math.sin(t * 0.8) * 0.03 * k + s * 2, 2.0 * step * k); front.rotation.set(s * 2, s * 4, s); front.scale.setScalar(Math.max(0.001, 1 - smooth(0, 1, s)));
-      if (boot > 0) { boot -= dt / 2.4; if (boot <= 0) sel = 0; tex.redraw(draw); return true; }
+      if (live && os.tick(dt, calm)) { tex.redraw(os.draw); return true; }
       return false;
     },
   };
